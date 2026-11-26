@@ -1,0 +1,14 @@
+Payment API is returning a 500 Internal Server Error.
+
+Users are unable to complete payments during checkout.
+
+Exception in thread "http-nio-8080-exec-5" java.lang.NullPointerException: Cannot invoke "com.example.auth.User.getId()" because "user" is null
+    at com.example.payment.PaymentService.processPayment(PaymentService.java:128)
+    at com.example.payment.PaymentController.createPayment(PaymentController.java:74)
+    at com.example.payment.PaymentController.handleRequest(PaymentController.java:51)
+
+ERROR: Payment processing failed for the current user.
+
+Environment: Production
+Service: Payment API
+Request: POST /api/payments

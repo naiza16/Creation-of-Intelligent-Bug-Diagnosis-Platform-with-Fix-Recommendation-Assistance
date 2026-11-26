@@ -1,0 +1,9 @@
+Login API is returning 500 error.
+
+Traceback (most recent call last):
+  File "auth.py", line 42, in login
+    raise ConnectionError("Database connection timeout")
+
+ConnectionError: Database connection timeout
+
+ERROR: Database connection timeout
