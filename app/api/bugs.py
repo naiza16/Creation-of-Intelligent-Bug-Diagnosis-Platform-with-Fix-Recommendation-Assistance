@@ -73,23 +73,48 @@ def submit_bug(bug: BugSubmission):
     analysis pipeline, and save the result to PostgreSQL.
     """
 
+    # -----------------------------------------
+    # 1. Process bug
+    # -----------------------------------------
+
     processed_bug = process_bug(bug)
+
+    # -----------------------------------------
+    # 2. Run multi-agent analysis
+    # -----------------------------------------
 
     analysis_result = bug_orchestrator.analyze_bug(bug)
 
-    # Save bug + triage result to PostgreSQL
+    # -----------------------------------------
+    # 3. Save bug + triage result to PostgreSQL
+    # -----------------------------------------
+
     db_bug = save_bug_to_database(
         bug=bug,
         analysis_result=analysis_result,
     )
+
+    # -----------------------------------------
+    # 4. Return complete analysis result
+    # -----------------------------------------
 
     return {
         "message": "Bug submitted successfully",
         "status": "success",
         "bug_id": db_bug.id,
         "bug": processed_bug,
+
+        # Agent results
         "triage": analysis_result["triage"],
         "log_analysis": analysis_result["log_analysis"],
+
+        # RAG results
+        "historical_bugs": analysis_result["historical_bugs"],
+
+        # Gemma AI diagnosis
+        "ai_diagnosis": analysis_result["ai_diagnosis"],
+
+        # Any pipeline errors
         "errors": analysis_result["errors"],
     }
 
@@ -144,6 +169,7 @@ async def upload_bug_report(file: UploadFile = File(...)):
 
     try:
         text = content.decode("utf-8")
+
     except UnicodeDecodeError:
         raise HTTPException(
             status_code=400,
@@ -197,7 +223,7 @@ async def upload_bug_report(file: UploadFile = File(...)):
     )
 
     # -----------------------------------------
-    # 9. Return analysis result
+    # 9. Return complete analysis result
     # -----------------------------------------
 
     return {
@@ -205,8 +231,18 @@ async def upload_bug_report(file: UploadFile = File(...)):
         "status": "success",
         "bug_id": db_bug.id,
         "bug": processed_upload,
+
+        # Agent results
         "triage": analysis_result["triage"],
         "log_analysis": analysis_result["log_analysis"],
+
+        # RAG results
+        "historical_bugs": analysis_result["historical_bugs"],
+
+        # Gemma AI diagnosis
+        "ai_diagnosis": analysis_result["ai_diagnosis"],
+
+        # Any pipeline errors
         "errors": analysis_result["errors"],
     }
 
@@ -224,24 +260,37 @@ def get_bug_stats():
     db: Session = SessionLocal()
 
     try:
+
+        # -----------------------------------------
         # Total number of bugs
+        # -----------------------------------------
+
         total_bugs = db.query(Bug).count()
 
+        # -----------------------------------------
         # Critical severity bugs
+        # -----------------------------------------
+
         critical_bugs = (
             db.query(Bug)
             .filter(Bug.severity == "Critical")
             .count()
         )
 
+        # -----------------------------------------
         # P0/P1 priority bugs
+        # -----------------------------------------
+
         high_priority = (
             db.query(Bug)
             .filter(Bug.priority.in_(["P0", "P1"]))
             .count()
         )
 
+        # -----------------------------------------
         # Bugs that have been analyzed
+        # -----------------------------------------
+
         analyzed_bugs = (
             db.query(Bug)
             .filter(Bug.severity.isnot(None))
@@ -273,6 +322,7 @@ def get_bug_history():
     db: Session = SessionLocal()
 
     try:
+
         bugs = (
             db.query(Bug)
             .order_by(Bug.created_at.desc())

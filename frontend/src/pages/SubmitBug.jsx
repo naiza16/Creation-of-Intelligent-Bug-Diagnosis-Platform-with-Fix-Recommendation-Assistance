@@ -116,6 +116,7 @@ function SubmitBug() {
         err.message ||
           "Something went wrong while analyzing the bug."
       )
+
     } finally {
       setLoading(false)
     }
@@ -716,39 +717,245 @@ function SubmitBug() {
 
 
           {/* ====================================== */}
+          {/* AI DIAGNOSIS */}
+          {/* ====================================== */}
+
+          {analysisResult.ai_diagnosis && (
+            <div className="rounded-xl border border-purple-500/30 bg-slate-900 p-6">
+
+              <div className="mb-6">
+
+                <p className="text-xs font-semibold tracking-widest text-purple-400">
+                  AI DIAGNOSIS
+                </p>
+
+                <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+
+                  <h3 className="text-xl font-semibold text-white">
+                    Root Cause & Fix Recommendation
+                  </h3>
+
+                  <span className="w-fit rounded-full bg-purple-500/10 px-3 py-1 text-xs font-medium text-purple-300">
+                    {analysisResult.ai_diagnosis.model || "AI Model"}
+                  </span>
+
+                </div>
+
+              </div>
+
+
+              {/* GEMMA RESPONSE */}
+
+              <div className="rounded-lg border border-slate-800 bg-slate-950 p-6">
+
+                <div className="whitespace-pre-wrap text-sm leading-7 text-slate-200">
+                  {analysisResult.ai_diagnosis.response ||
+                    "No AI diagnosis was generated."}
+                </div>
+
+              </div>
+
+            </div>
+          )}
+
+
+          {/* ====================================== */}
+          {/* HISTORICAL BUGS / RAG */}
+          {/* ====================================== */}
+
+          {analysisResult.historical_bugs &&
+            analysisResult.historical_bugs.length > 0 && (
+
+            <div className="rounded-xl border border-amber-500/30 bg-slate-900 p-6">
+
+              <div className="mb-6">
+
+                <p className="text-xs font-semibold tracking-widest text-amber-400">
+                  RAG / KNOWLEDGE BASE
+                </p>
+
+                <h3 className="mt-1 text-xl font-semibold text-white">
+                  Similar Historical Bugs
+                </h3>
+
+                <p className="mt-2 text-sm text-slate-400">
+                  Historical defects retrieved from the knowledge base
+                  using semantic similarity.
+                </p>
+
+              </div>
+
+
+              {/* HISTORICAL BUG CARDS */}
+
+              <div className="space-y-4">
+
+                {analysisResult.historical_bugs.map(
+                  (bug, index) => {
+
+                    const metadata = bug.metadata || {}
+
+                    return (
+                      <div
+                        key={bug.bug_id || index}
+                        className="rounded-lg border border-slate-800 bg-slate-950 p-5"
+                      >
+
+                        <div className="flex flex-col gap-4">
+
+                          {/* HEADER */}
+
+                          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+
+                            <div>
+
+                              <p className="text-xs font-semibold tracking-widest text-amber-400">
+                                HISTORICAL BUG #{index + 1}
+                              </p>
+
+                              <p className="mt-2 text-sm font-semibold text-white">
+                                Bug ID: {bug.bug_id}
+                              </p>
+
+                            </div>
+
+                            <div className="w-fit rounded-full bg-cyan-500/10 px-3 py-1 text-xs font-medium text-cyan-400">
+                              Distance:{" "}
+                              {typeof bug.distance === "number"
+                                ? bug.distance.toFixed(3)
+                                : "N/A"}
+                            </div>
+
+                          </div>
+
+
+                          {/* BUG DETAILS */}
+
+                          <div className="rounded-lg border border-slate-800 bg-slate-900 p-4">
+
+                            <p className="whitespace-pre-wrap text-sm leading-6 text-slate-300">
+                              {bug.text || "No historical bug description available."}
+                            </p>
+
+                          </div>
+
+
+                          {/* METADATA */}
+
+                          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+
+                            <div>
+                              <p className="text-xs text-slate-500">
+                                Severity
+                              </p>
+
+                              <p className="mt-1 text-sm font-medium text-white">
+                                {metadata.severity || "Unknown"}
+                              </p>
+                            </div>
+
+
+                            <div>
+                              <p className="text-xs text-slate-500">
+                                Priority
+                              </p>
+
+                              <p className="mt-1 text-sm font-medium text-white">
+                                {metadata.priority || "Unknown"}
+                              </p>
+                            </div>
+
+
+                            <div>
+                              <p className="text-xs text-slate-500">
+                                Component
+                              </p>
+
+                              <p className="mt-1 text-sm font-medium text-white">
+                                {metadata.component || "Unknown"}
+                              </p>
+                            </div>
+
+
+                            <div>
+                              <p className="text-xs text-slate-500">
+                                Resolution
+                              </p>
+
+                              <p className="mt-1 text-sm font-medium text-white">
+                                {metadata.resolution || "Unknown"}
+                              </p>
+                            </div>
+
+                          </div>
+
+                        </div>
+
+                      </div>
+                    )
+                  }
+                )}
+
+              </div>
+
+            </div>
+          )}
+
+
+          {/* ====================================== */}
+          {/* NO HISTORICAL BUGS */}
+          {/* ====================================== */}
+
+          {analysisResult.historical_bugs &&
+            analysisResult.historical_bugs.length === 0 && (
+
+            <div className="rounded-xl border border-slate-800 bg-slate-900 p-6">
+
+              <p className="text-sm text-slate-400">
+                No similar historical bugs were found in the knowledge base.
+              </p>
+
+            </div>
+          )}
+
+
+          {/* ====================================== */}
           {/* AGENT ERRORS */}
           {/* ====================================== */}
 
           {analysisResult.errors &&
             analysisResult.errors.length > 0 && (
 
-              <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-5">
+            <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-5">
 
-                <h3 className="font-semibold text-red-400">
-                  Agent Errors
-                </h3>
+              <h3 className="font-semibold text-red-400">
+                Agent Errors
+              </h3>
 
-                <div className="mt-3 space-y-2">
+              <div className="mt-3 space-y-2">
 
-                  {analysisResult.errors.map(
-                    (item, index) => (
-                      <p
-                        key={index}
-                        className="text-sm text-red-300"
-                      >
-                        <span className="font-semibold">
-                          {item.agent}:
-                        </span>{" "}
-                        {item.message}
-                      </p>
-                    )
-                  )}
+                {analysisResult.errors.map(
+                  (item, index) => (
 
-                </div>
+                    <p
+                      key={index}
+                      className="text-sm text-red-300"
+                    >
+
+                      <span className="font-semibold">
+                        {item.agent}:
+                      </span>{" "}
+
+                      {item.message}
+
+                    </p>
+                  )
+                )}
 
               </div>
 
-            )}
+            </div>
+          )}
 
         </div>
       )}

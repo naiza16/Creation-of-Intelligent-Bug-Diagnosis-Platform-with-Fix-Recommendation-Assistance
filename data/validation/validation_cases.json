@@ -1,0 +1,123 @@
+[
+  {
+    "id": "VAL-001",
+    "title": "Production application is completely down",
+    "description": "All users are unable to access the application. The production system has crashed and is unavailable.",
+    "stack_trace": "RuntimeError: Production application crash",
+    "logs": "ERROR: Application unavailable",
+    "environment": "Production",
+    "expected": {
+      "severity": "Critical",
+      "priority": "P0",
+      "component": "Unknown"
+    }
+  },
+  {
+    "id": "VAL-002",
+    "title": "Login API returning 500 error",
+    "description": "Users cannot login because the authentication API is returning an internal server error.",
+    "stack_trace": "ConnectionError: Authentication service failed",
+    "logs": "ERROR: HTTP 500 Internal Server Error",
+    "environment": "Production",
+    "expected": {
+      "severity": "High",
+      "priority": "P1",
+      "component": "Authentication"
+    }
+  },
+  {
+    "id": "VAL-003",
+    "title": "Database connection timeout",
+    "description": "Database requests are timing out intermittently and users are experiencing slow responses.",
+    "stack_trace": "TimeoutError: Database connection timeout",
+    "logs": "ERROR: Database connection timeout",
+    "environment": "Production",
+    "expected": {
+      "severity": "Medium",
+      "priority": "P2",
+      "component": "Database"
+    }
+  },
+  {
+    "id": "VAL-004",
+    "title": "Button alignment issue",
+    "description": "The submit button is slightly misaligned on the profile screen.",
+    "environment": "Development",
+    "expected": {
+      "severity": "Low",
+      "priority": "P4",
+      "component": "User Interface"
+    }
+  },
+  {
+    "id": "VAL-005",
+    "title": "Password reset API failure",
+    "description": "Users are unable to reset their passwords because the password reset endpoint is failing.",
+    "logs": "ERROR: Password reset API returned 500 Internal Server Error",
+    "environment": "Production",
+    "expected": {
+      "severity": "High",
+      "priority": "P1",
+      "component": "Authentication"
+    }
+  },
+  {
+    "id": "VAL-006",
+    "title": "Slow database queries",
+    "description": "Database queries are taking several seconds to complete and the application performance is degraded.",
+    "logs": "WARNING: Slow SQL query detected",
+    "environment": "Production",
+    "expected": {
+      "severity": "Medium",
+      "priority": "P2",
+      "component": "Database"
+    }
+  },
+  {
+    "id": "VAL-007",
+    "title": "API request returns internal server error",
+    "description": "A REST endpoint fails with an internal server error when processing a request.",
+    "logs": "ERROR: HTTP 500 Internal Server Error",
+    "environment": "Production",
+    "expected": {
+      "severity": "High",
+      "priority": "P1",
+      "component": "API"
+    }
+  },
+  {
+    "id": "VAL-008",
+    "title": "Login occasionally fails",
+    "description": "Users are intermittently unable to sign in to their accounts.",
+    "logs": "WARNING: Login request failed intermittently",
+    "environment": "Production",
+    "expected": {
+      "severity": "High",
+      "priority": "P1",
+      "component": "Authentication"
+    }
+  },
+  {
+    "id": "VAL-009",
+    "title": "Profile page rendering issue",
+    "description": "The profile screen has a minor visual rendering problem with the user information section.",
+    "environment": "Development",
+    "expected": {
+      "severity": "Low",
+      "priority": "P4",
+      "component": "User Interface"
+    }
+  },
+  {
+    "id": "VAL-010",
+    "title": "Security breach detected",
+    "description": "Unauthorized access has been detected and sensitive user data may have been exposed.",
+    "logs": "CRITICAL: Security breach detected",
+    "environment": "Production",
+    "expected": {
+      "severity": "Critical",
+      "priority": "P0",
+      "component": "Unknown"
+    }
+  }
+]

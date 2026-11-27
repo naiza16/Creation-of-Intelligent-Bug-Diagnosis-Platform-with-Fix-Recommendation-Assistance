@@ -1,9 +1,14 @@
-Login API is returning 500 error.
+Payment API is returning a 500 Internal Server Error.
 
-Traceback (most recent call last):
-  File "auth.py", line 42, in login
-    raise ConnectionError("Database connection timeout")
+Users are unable to complete payments during checkout.
 
-ConnectionError: Database connection timeout
+Exception in thread "http-nio-8080-exec-5" java.lang.NullPointerException: Cannot invoke "com.example.auth.User.getId()" because "user" is null
+    at com.example.payment.PaymentService.processPayment(PaymentService.java:128)
+    at com.example.payment.PaymentController.createPayment(PaymentController.java:74)
+    at com.example.payment.PaymentController.handleRequest(PaymentController.java:51)
 
-ERROR: Database connection timeout
+ERROR: Payment processing failed for the current user.
+
+Environment: Production
+Service: Payment API
+Request: POST /api/payments
