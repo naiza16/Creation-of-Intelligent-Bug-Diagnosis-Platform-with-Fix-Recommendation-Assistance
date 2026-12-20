@@ -1,7 +1,9 @@
 
+import json
 import re
+from pathlib import Path
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy.orm import Session
 
@@ -19,6 +21,7 @@ from app.services.bug_processor import (
 from app.services.language_detector import detect_language
 from app.services.resolved_bug_ingestion import (
     ingest_resolved_bug,
+    get_chroma_collection,
 )
 
 
@@ -324,9 +327,8 @@ def add_resolved_bug_to_knowledge_base(
                     f"Error: {str(error)}"
                 ),
             )
-        
-        # A semantic match is not automatically ingested.
-        # Keep it for human review instead of marking it SYNCED.
+
+        # Similar records require manual review.
         if result.get("duplicate_detected"):
             updated_result = dict(db_bug.analysis_result or {})
             updated_tracking = dict(
@@ -344,6 +346,7 @@ def add_resolved_bug_to_knowledge_base(
             try:
                 db.commit()
                 db.refresh(db_bug)
+
             except Exception:
                 db.rollback()
                 raise HTTPException(
@@ -365,7 +368,7 @@ def add_resolved_bug_to_knowledge_base(
                 "knowledge_base": result,
             }
 
-        # Mark the record as synced in PostgreSQL.
+        # Mark the record as synced.
         updated_result = dict(db_bug.analysis_result or {})
 
         updated_tracking = dict(
@@ -460,7 +463,6 @@ def retry_knowledge_base_sync(bug_id: int):
                 detail="This bug is not pending vector synchronization.",
             )
 
-        # Reuse the existing ingestion service.
         try:
             result = ingest_resolved_bug(
                 bug=db_bug,
@@ -490,8 +492,6 @@ def retry_knowledge_base_sync(bug_id: int):
                 ),
             )
 
-        # A semantic match is not a successful vector sync.
-        # Keep the record in review and do not mark it SYNCED.
         if result.get("duplicate_detected"):
             tracking["knowledge_base_status"] = "DUPLICATE_REVIEW"
             tracking["duplicate_bug_id"] = result["duplicate_bug_id"]
@@ -504,6 +504,7 @@ def retry_knowledge_base_sync(bug_id: int):
             try:
                 db.commit()
                 db.refresh(db_bug)
+
             except Exception:
                 db.rollback()
                 raise HTTPException(
@@ -525,7 +526,6 @@ def retry_knowledge_base_sync(bug_id: int):
                 "knowledge_base": result,
             }
 
-        # Update PostgreSQL after successful ChromaDB sync.
         tracking["knowledge_base_status"] = "SYNCED"
         tracking["vector_id"] = result["bug_id"]
         tracking["last_sync_error"] = None
@@ -641,6 +641,97 @@ def get_bug_history():
                 }
                 for bug in bugs
             ],
+        }
+
+    finally:
+        db.close()
+
+@router.get("/knowledge-base/search")
+def search_knowledge_base(
+    q: str = Query(..., min_length=3, max_length=1000),
+):
+    query = q.strip()
+
+    if len(query) < 3:
+        raise HTTPException(
+            status_code=422,
+            detail="Search query must contain at least 3 characters.",
+        )
+
+    try:
+        similar_bugs = bug_orchestrator.rag_service.retrieve_similar_bugs(
+            query=query
+        )
+
+        return {
+            "status": "success",
+            "query": query,
+            "count": len(similar_bugs),
+            "results": similar_bugs,
+        }
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Knowledge base search failed: {str(error)}",
+        )
+# ============================================================
+# KNOWLEDGE BASE STATS
+# ============================================================
+
+@router.get("/knowledge-base/stats")
+def get_knowledge_base_stats():
+
+    db: Session = SessionLocal()
+
+    try:
+        historical_file = (
+            Path(__file__).resolve().parents[2]
+            / "data"
+            / "processed"
+            / "bugs.json"
+        )
+
+        historical_count = 0
+
+        if historical_file.exists():
+            with historical_file.open("r", encoding="utf-8") as file:
+                historical_data = json.load(file)
+
+            if isinstance(historical_data, list):
+                historical_count = len(historical_data)
+
+        bugs = db.query(Bug).all()
+
+        synced_count = 0
+        pending_count = 0
+        duplicate_review_count = 0
+
+        for bug in bugs:
+            tracking = (
+                (bug.analysis_result or {})
+                .get("resolution_tracking") or {}
+            )
+
+            status = tracking.get("knowledge_base_status")
+
+            if status == "SYNCED":
+                synced_count += 1
+
+            elif status == "PENDING_VECTOR_SYNC":
+                pending_count += 1
+
+            elif status == "DUPLICATE_REVIEW":
+                duplicate_review_count += 1
+
+        collection_count = get_chroma_collection().count()
+
+        return {
+            "historical_dataset_count": historical_count,
+            "chroma_collection_count": collection_count,
+            "team_added_count": synced_count,
+            "pending_sync_count": pending_count,
+            "duplicate_review_count": duplicate_review_count,
         }
 
     finally:
