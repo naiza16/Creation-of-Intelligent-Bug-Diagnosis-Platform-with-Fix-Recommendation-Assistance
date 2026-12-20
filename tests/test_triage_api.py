@@ -20,6 +20,11 @@ def test_critical_bug_api():
 
     data = response.json()
 
+    # Timing validation
+    assert "timings" in data
+    assert "total" in data["timings"]
+    assert data["timings"]["total"] >= 0
+
     assert data["status"] == "success"
     assert data["triage"]["severity"] == "Critical"
     assert data["triage"]["priority"] == "P0"

@@ -1,3 +1,6 @@
+
+# File: app/ai/ollama_client.py
+
 import requests
 
 
@@ -30,9 +33,10 @@ class OllamaClient:
                 "model": self.model,
                 "prompt": prompt,
                 "stream": False,
+                "format": "json",
                 "options": {
-                    "temperature": 0.2,
-                    "num_predict": 500,
+                    "temperature": 0.1,
+                    "num_predict": 1200,
                 },
             },
             timeout=timeout,
@@ -42,4 +46,16 @@ class OllamaClient:
 
         data = response.json()
 
-        return data["response"].strip()
+        generated_text = data.get("response", "").strip()
+
+        print("\n========== OLLAMA DEBUG ==========")
+        print("Model:", self.model)
+        print("Done:", data.get("done"))
+        print("Done reason:", data.get("done_reason"))
+        print("Prompt evaluation count:", data.get("prompt_eval_count"))
+        print("Generated token count:", data.get("eval_count"))
+        print("\nGenerated response:")
+        print(generated_text)
+        print("\n==================================\n")
+
+        return generated_text

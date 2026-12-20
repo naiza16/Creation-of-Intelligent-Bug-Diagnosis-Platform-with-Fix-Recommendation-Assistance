@@ -1,0 +1,62 @@
+{
+    "evaluation_name": "M4.3 RAG Retrieval Quality Evaluation",
+    "top_k": 5,
+    "total_cases": 3,
+    "evaluated_cases": 3,
+    "results": [
+        {
+            "case_id": "RAG-001",
+            "category": "relevant",
+            "query": "settings screen button alignment incorrect UI layout",
+            "retrieved_bug_ids": [
+                "201293",
+                "337787",
+                "162573",
+                "14828",
+                "22706"
+            ],
+            "metrics": {
+                "precision_at_k": 1.0,
+                "recall_at_k": null,
+                "mrr": 1.0,
+                "ndcg_at_k": 0.7380487420225963
+            }
+        },
+        {
+            "case_id": "RAG-002",
+            "category": "partially_relevant",
+            "query": "database connection timeout while executing SQL query",
+            "retrieved_bug_ids": [
+                "103070",
+                "451620",
+                "321856",
+                "190840",
+                "534891"
+            ],
+            "metrics": {
+                "precision_at_k": 0.6,
+                "recall_at_k": null,
+                "mrr": 1.0,
+                "ndcg_at_k": 0.9060254355346823
+            }
+        },
+        {
+            "case_id": "RAG-003",
+            "category": "unrelated",
+            "query": "how to prepare chocolate cake with vanilla frosting",
+            "retrieved_bug_ids": [
+                "369730",
+                "423307",
+                "132947",
+                "224492",
+                "450670"
+            ],
+            "metrics": {
+                "precision_at_k": 0.0,
+                "recall_at_k": null,
+                "mrr": null,
+                "ndcg_at_k": null
+            }
+        }
+    ]
+}

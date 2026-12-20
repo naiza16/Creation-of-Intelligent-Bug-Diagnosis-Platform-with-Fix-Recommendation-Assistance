@@ -1,6 +1,10 @@
+
+
+# File: app/models/bug.py
+
 from datetime import datetime
 
-from sqlalchemy import DateTime, Integer, String, Text
+from sqlalchemy import DateTime, Integer, String, Text, JSON
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -54,6 +58,16 @@ class Bug(Base):
 
     component: Mapped[str | None] = mapped_column(
         String(100),
+        nullable=True,
+    )
+
+    detected_language: Mapped[str | None] = mapped_column(
+        String(50),
+        nullable=True,
+    )
+
+    analysis_result: Mapped[dict | None] = mapped_column(
+        JSON,
         nullable=True,
     )
 

@@ -1,3 +1,4 @@
+
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -25,6 +26,11 @@ ConnectionError: Database connection timeout""",
     assert response.status_code == 200
 
     data = response.json()
+
+    # Validate processing timings
+    assert "timings" in data
+    assert "total" in data["timings"]
+    assert data["timings"]["total"] >= 0
 
     assert data["status"] == "success"
 
@@ -56,6 +62,11 @@ at com.example.Main.main(Main.java:10)""",
 
     data = response.json()
 
+    # Validate processing timings
+    assert "timings" in data
+    assert "total" in data["timings"]
+    assert data["timings"]["total"] >= 0
+
     log_analysis = data["log_analysis"]
 
     assert log_analysis["exception_type"] == "NullPointerException"
@@ -79,6 +90,11 @@ def test_log_analysis_api_without_stack_trace():
     assert response.status_code == 200
 
     data = response.json()
+
+    # Validate processing timings
+    assert "timings" in data
+    assert "total" in data["timings"]
+    assert data["timings"]["total"] >= 0
 
     log_analysis = data["log_analysis"]
 

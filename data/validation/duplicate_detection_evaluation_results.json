@@ -1,0 +1,157 @@
+{
+    "total_cases": 6,
+    "total_checks": 42,
+    "passed_checks": 42,
+    "failed_checks": 0,
+    "accuracy": 100.0,
+    "case_results": [
+        {
+            "id": "DUP-001",
+            "description": "Strong duplicate match",
+            "checks": {
+                "duplicate_decision": true,
+                "selected_bug_id": true,
+                "confidence": true,
+                "similarity_non_negative": true,
+                "reasoning_non_empty": true,
+                "evidence_is_list": true,
+                "confidence_in_range": true
+            },
+            "predicted": {
+                "is_duplicate": true,
+                "similar_bug_id": "HIST-101",
+                "similarity": 0.8333,
+                "confidence": 0.9143,
+                "reasoning": "The current bug is likely a duplicate of historical bug HIST-101. The retrieved historical bug has a semantic distance of 0.2000, which is within the configured duplicate detection threshold.",
+                "evidence": [
+                    "Best historical bug distance: 0.2000",
+                    "Configured duplicate threshold: 1.0500",
+                    "Historical bug resolution: Fixed null pointer issue",
+                    "Historical bug severity: High",
+                    "Historical bug component: Authentication"
+                ]
+            }
+        },
+        {
+            "id": "DUP-002",
+            "description": "Unrelated bug beyond threshold",
+            "checks": {
+                "duplicate_decision": true,
+                "selected_bug_id": true,
+                "confidence": true,
+                "similarity_non_negative": true,
+                "reasoning_non_empty": true,
+                "evidence_is_list": true,
+                "confidence_in_range": true
+            },
+            "predicted": {
+                "is_duplicate": false,
+                "similar_bug_id": "HIST-102",
+                "similarity": 0.3571,
+                "confidence": 0.8,
+                "reasoning": "The current bug does not appear to be a strong duplicate of historical bug HIST-102. The best retrieved match has a semantic distance of 1.8000, which is above the duplicate detection threshold of 1.0500.",
+                "evidence": [
+                    "Best historical bug distance: 1.8000",
+                    "Configured duplicate threshold: 1.0500",
+                    "Historical bug resolution: Updated UI styling",
+                    "Historical bug severity: Low",
+                    "Historical bug component: User Interface"
+                ]
+            }
+        },
+        {
+            "id": "DUP-003",
+            "description": "No historical matches",
+            "checks": {
+                "duplicate_decision": true,
+                "selected_bug_id": true,
+                "confidence": true,
+                "similarity_non_negative": true,
+                "reasoning_non_empty": true,
+                "evidence_is_list": true,
+                "confidence_in_range": true
+            },
+            "predicted": {
+                "is_duplicate": false,
+                "similar_bug_id": null,
+                "similarity": 0.0,
+                "confidence": 0.95,
+                "reasoning": "No similar historical bugs were found.",
+                "evidence": []
+            }
+        },
+        {
+            "id": "DUP-004",
+            "description": "Multiple matches - closest should be selected",
+            "checks": {
+                "duplicate_decision": true,
+                "selected_bug_id": true,
+                "confidence": true,
+                "similarity_non_negative": true,
+                "reasoning_non_empty": true,
+                "evidence_is_list": true,
+                "confidence_in_range": true
+            },
+            "predicted": {
+                "is_duplicate": true,
+                "similar_bug_id": "HIST-104",
+                "similarity": 0.8696,
+                "confidence": 0.9357,
+                "reasoning": "The current bug is likely a duplicate of historical bug HIST-104. The retrieved historical bug has a semantic distance of 0.1500, which is within the configured duplicate detection threshold.",
+                "evidence": [
+                    "Best historical bug distance: 0.1500",
+                    "Configured duplicate threshold: 1.0500",
+                    "Historical bug component: API"
+                ]
+            }
+        },
+        {
+            "id": "DUP-005",
+            "description": "Missing historical metadata",
+            "checks": {
+                "duplicate_decision": true,
+                "selected_bug_id": true,
+                "confidence": true,
+                "similarity_non_negative": true,
+                "reasoning_non_empty": true,
+                "evidence_is_list": true,
+                "confidence_in_range": true
+            },
+            "predicted": {
+                "is_duplicate": true,
+                "similar_bug_id": "HIST-106",
+                "similarity": 0.6667,
+                "confidence": 0.7857,
+                "reasoning": "The current bug is likely a duplicate of historical bug HIST-106. The retrieved historical bug has a semantic distance of 0.5000, which is within the configured duplicate detection threshold.",
+                "evidence": [
+                    "Best historical bug distance: 0.5000",
+                    "Configured duplicate threshold: 1.0500"
+                ]
+            }
+        },
+        {
+            "id": "DUP-006",
+            "description": "Exact threshold boundary",
+            "checks": {
+                "duplicate_decision": true,
+                "selected_bug_id": true,
+                "confidence": true,
+                "similarity_non_negative": true,
+                "reasoning_non_empty": true,
+                "evidence_is_list": true,
+                "confidence_in_range": true
+            },
+            "predicted": {
+                "is_duplicate": true,
+                "similar_bug_id": "HIST-107",
+                "similarity": 0.4878,
+                "confidence": 0.55,
+                "reasoning": "The current bug is likely a duplicate of historical bug HIST-107. The retrieved historical bug has a semantic distance of 1.0500, which is within the configured duplicate detection threshold.",
+                "evidence": [
+                    "Best historical bug distance: 1.0500",
+                    "Configured duplicate threshold: 1.0500"
+                ]
+            }
+        }
+    ]
+}

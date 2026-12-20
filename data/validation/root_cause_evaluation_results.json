@@ -1,0 +1,150 @@
+{
+    "total_cases": 6,
+    "total_checks": 34,
+    "passed_checks": 34,
+    "failed_checks": 0,
+    "accuracy": 100.0,
+    "case_results": [
+        {
+            "id": "RCA-001",
+            "checks": {
+                "root_cause_non_empty": true,
+                "confidence": true,
+                "evidence_count": true,
+                "reasoning_non_empty": true,
+                "confidence_in_range": true,
+                "exception_in_evidence": true
+            },
+            "predicted": {
+                "root_cause": "A null object reference is being accessed during execution, indicating that the expected object was not initialized or was unavailable at the failure point.",
+                "confidence": 0.85,
+                "supporting_evidence": [
+                    "Most similar historical bug: HIST-101",
+                    "Historical bug distance: 0.25",
+                    "Historical component: Authentication",
+                    "Historical resolution: Fixed initialization of user session.",
+                    "Historical bug evidence: NullPointerException caused by an uninitialized user session.",
+                    "Detected exception: NullPointerException",
+                    "Detected error message: User session is null",
+                    "Detected failure point: AuthService.java:55"
+                ],
+                "reasoning": "The log analysis identified a NullPointerException. This directly indicates that an expected object reference was null when the application attempted to access it."
+            }
+        },
+        {
+            "id": "RCA-002",
+            "checks": {
+                "root_cause_non_empty": true,
+                "confidence": true,
+                "evidence_count": true,
+                "reasoning_non_empty": true,
+                "confidence_in_range": true,
+                "exception_in_evidence": true
+            },
+            "predicted": {
+                "root_cause": "The application is unable to establish or maintain a connection to the required backend service, which is consistent with a database or network connectivity failure.",
+                "confidence": 0.85,
+                "supporting_evidence": [
+                    "Most similar historical bug: HIST-102",
+                    "Historical bug distance: 0.35",
+                    "Historical component: Database",
+                    "Historical resolution: Restored database connectivity.",
+                    "Historical bug evidence: Database connection refused because the service was unavailable.",
+                    "Detected exception: ConnectionError",
+                    "Detected error message: Database connection refused",
+                    "Detected failure point: database.py:42"
+                ],
+                "reasoning": "The detected ConnectionError indicates that the application could not establish the required connection. Historical defect evidence is used as supporting context."
+            }
+        },
+        {
+            "id": "RCA-003",
+            "checks": {
+                "root_cause_non_empty": true,
+                "confidence": true,
+                "evidence_count": true,
+                "reasoning_non_empty": true,
+                "confidence_in_range": true,
+                "exception_in_evidence": true
+            },
+            "predicted": {
+                "root_cause": "The probable root cause is related to the failure indicated by the error message: Invalid request payload",
+                "confidence": 0.65,
+                "supporting_evidence": [
+                    "Most similar historical bug: HIST-103",
+                    "Historical bug distance: 0.45",
+                    "Historical component: API",
+                    "Historical resolution: Added request payload validation.",
+                    "Historical bug evidence: API validation failed because required request fields were missing.",
+                    "Detected exception: ValueError",
+                    "Detected error message: Invalid request payload",
+                    "Detected failure point: api.py:25"
+                ],
+                "reasoning": "The root-cause hypothesis is primarily based on the detected error message and supported by the most similar historical defect."
+            }
+        },
+        {
+            "id": "RCA-004",
+            "checks": {
+                "root_cause_non_empty": true,
+                "confidence": true,
+                "evidence_count": true,
+                "reasoning_non_empty": true,
+                "confidence_in_range": true
+            },
+            "predicted": {
+                "root_cause": "The probable root cause is related to the failure represented by the most similar historical defect.",
+                "confidence": 0.5,
+                "supporting_evidence": [
+                    "Most similar historical bug: HIST-104",
+                    "Historical bug distance: 0.5",
+                    "Historical component: General",
+                    "Historical resolution: Applied an application fix.",
+                    "Historical bug evidence: Historical application failure."
+                ],
+                "reasoning": "The available evidence is insufficient for a precise root-cause determination, so the hypothesis is based on the retrieved historical defect."
+            }
+        },
+        {
+            "id": "RCA-005",
+            "checks": {
+                "root_cause_non_empty": true,
+                "confidence": true,
+                "evidence_count": true,
+                "reasoning_non_empty": true,
+                "confidence_in_range": true
+            },
+            "predicted": {
+                "root_cause": "Insufficient historical evidence to determine a probable root cause.",
+                "confidence": 0.3,
+                "supporting_evidence": [],
+                "reasoning": "No relevant historical defects were retrieved, so the root cause cannot be confidently inferred."
+            }
+        },
+        {
+            "id": "RCA-006",
+            "checks": {
+                "root_cause_non_empty": true,
+                "confidence": true,
+                "evidence_count": true,
+                "reasoning_non_empty": true,
+                "confidence_in_range": true,
+                "exception_in_evidence": true
+            },
+            "predicted": {
+                "root_cause": "The probable root cause is related to the failure indicated by the error message: Payment amount is invalid",
+                "confidence": 0.65,
+                "supporting_evidence": [
+                    "Most similar historical bug: HIST-106",
+                    "Historical bug distance: 1.9",
+                    "Historical component: User Interface",
+                    "Historical resolution: Adjusted button styling.",
+                    "Historical bug evidence: Unrelated UI button alignment problem.",
+                    "Detected exception: ValueError",
+                    "Detected error message: Payment amount is invalid"
+                ],
+                "reasoning": "The root-cause hypothesis is primarily based on the detected error message and supported by the most similar historical defect."
+            }
+        }
+    ]
+}

@@ -1,7 +1,9 @@
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.bugs import router as bugs_router
+from app.api.analytics import router as analytics_router
 
 
 app = FastAPI(
@@ -37,3 +39,4 @@ def health_check():
 
 
 app.include_router(bugs_router)
+app.include_router(analytics_router)

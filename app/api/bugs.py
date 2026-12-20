@@ -1,13 +1,24 @@
+
+import re
+
 from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
 from app.models.bug import Bug
 from app.orchestration.bug_orchestrator import BugOrchestrator
-from app.schemas.bugs import BugSubmission
+from app.schemas.bugs import (
+    BugSubmission,
+    ResolvedBugConfirmation,
+)
 from app.services.bug_processor import (
     process_bug,
     process_uploaded_bug,
+)
+from app.services.language_detector import detect_language
+from app.services.resolved_bug_ingestion import (
+    ingest_resolved_bug,
 )
 
 
@@ -20,17 +31,48 @@ bug_orchestrator = BugOrchestrator()
 
 
 # ============================================================
+# LANGUAGE DETECTION
+# ============================================================
+
+def get_bug_language(bug: BugSubmission) -> str:
+    content = "\n".join(
+        filter(
+            None,
+            [
+                bug.title,
+                bug.description,
+                bug.stack_trace,
+                bug.logs,
+            ],
+        )
+    )
+
+    return detect_language(content)
+
+
+# ============================================================
+# ENVIRONMENT EXTRACTION
+# ============================================================
+
+def extract_environment(content: str) -> str:
+    match = re.search(
+        r"^\s*Environment\s*:\s*(.+)$",
+        content,
+        re.IGNORECASE | re.MULTILINE,
+    )
+
+    return match.group(1).strip() if match else "Unknown"
+
+
+# ============================================================
 # SAVE BUG TO DATABASE
 # ============================================================
 
 def save_bug_to_database(
     bug: BugSubmission,
     analysis_result: dict,
+    detected_language: str,
 ) -> Bug:
-    """
-    Save the submitted bug and its triage result
-    into PostgreSQL.
-    """
 
     triage = analysis_result.get("triage") or {}
 
@@ -43,6 +85,8 @@ def save_bug_to_database(
         severity=triage.get("severity"),
         priority=triage.get("priority"),
         component=triage.get("component"),
+        detected_language=detected_language,
+        analysis_result=jsonable_encoder(analysis_result),
     )
 
     db: Session = SessionLocal()
@@ -51,7 +95,6 @@ def save_bug_to_database(
         db.add(db_bug)
         db.commit()
         db.refresh(db_bug)
-
         return db_bug
 
     except Exception:
@@ -63,60 +106,58 @@ def save_bug_to_database(
 
 
 # ============================================================
+# COMMON RESPONSE
+# ============================================================
+
+def build_analysis_response(
+    db_bug: Bug,
+    analysis_result: dict,
+    bug_data,
+    message: str,
+):
+    return {
+        "message": message,
+        "status": "success",
+        "bug_id": db_bug.id,
+        "detected_language": db_bug.detected_language,
+        "bug": bug_data,
+        "triage": analysis_result.get("triage"),
+        "log_analysis": analysis_result.get("log_analysis"),
+        "duplicate_detection": analysis_result.get("duplicate_detection"),
+        "root_cause": analysis_result.get("root_cause"),
+        "remediation": analysis_result.get("remediation"),
+        "historical_bugs": analysis_result.get("historical_bugs", []),
+        "ai_diagnosis": analysis_result.get("ai_diagnosis"),
+        "errors": analysis_result.get("errors", []),
+        "timings": analysis_result.get("timings", {}),
+    }
+
+
+# ============================================================
 # SUBMIT BUG
 # ============================================================
 
 @router.post("/")
 def submit_bug(bug: BugSubmission):
-    """
-    Submit a bug report, run the multi-agent
-    analysis pipeline, and save the result to PostgreSQL.
-    """
-
-    # -----------------------------------------
-    # 1. Process bug
-    # -----------------------------------------
 
     processed_bug = process_bug(bug)
 
-    # -----------------------------------------
-    # 2. Run multi-agent analysis
-    # -----------------------------------------
-
     analysis_result = bug_orchestrator.analyze_bug(bug)
 
-    # -----------------------------------------
-    # 3. Save bug + triage result to PostgreSQL
-    # -----------------------------------------
+    detected_language = get_bug_language(bug)
 
     db_bug = save_bug_to_database(
         bug=bug,
         analysis_result=analysis_result,
+        detected_language=detected_language,
     )
 
-    # -----------------------------------------
-    # 4. Return complete analysis result
-    # -----------------------------------------
-
-    return {
-        "message": "Bug submitted successfully",
-        "status": "success",
-        "bug_id": db_bug.id,
-        "bug": processed_bug,
-
-        # Agent results
-        "triage": analysis_result["triage"],
-        "log_analysis": analysis_result["log_analysis"],
-
-        # RAG results
-        "historical_bugs": analysis_result["historical_bugs"],
-
-        # Gemma AI diagnosis
-        "ai_diagnosis": analysis_result["ai_diagnosis"],
-
-        # Any pipeline errors
-        "errors": analysis_result["errors"],
-    }
+    return build_analysis_response(
+        db_bug=db_bug,
+        analysis_result=analysis_result,
+        bug_data=processed_bug,
+        message="Bug submitted successfully",
+    )
 
 
 # ============================================================
@@ -125,18 +166,8 @@ def submit_bug(bug: BugSubmission):
 
 @router.post("/upload")
 async def upload_bug_report(file: UploadFile = File(...)):
-    """
-    Upload a .txt or .log bug report file,
-    run the bug analysis pipeline,
-    and save the result to PostgreSQL.
-    """
-
-    # -----------------------------------------
-    # 1. Validate file extension
-    # -----------------------------------------
 
     allowed_extensions = {".txt", ".log"}
-
     filename = file.filename or ""
 
     extension = (
@@ -151,10 +182,6 @@ async def upload_bug_report(file: UploadFile = File(...)):
             detail="Only .txt and .log files are supported.",
         )
 
-    # -----------------------------------------
-    # 2. Read file
-    # -----------------------------------------
-
     content = await file.read()
 
     if not content:
@@ -162,10 +189,6 @@ async def upload_bug_report(file: UploadFile = File(...)):
             status_code=400,
             detail="Uploaded file is empty.",
         )
-
-    # -----------------------------------------
-    # 3. Decode file
-    # -----------------------------------------
 
     try:
         text = content.decode("utf-8")
@@ -176,100 +199,382 @@ async def upload_bug_report(file: UploadFile = File(...)):
             detail="File must be UTF-8 encoded text.",
         )
 
-    # -----------------------------------------
-    # 4. Validate extracted text
-    # -----------------------------------------
-
     if not text.strip():
         raise HTTPException(
             status_code=400,
-            detail="Uploaded file does not contain any readable text.",
+            detail="File does not contain readable text.",
         )
-
-    # -----------------------------------------
-    # 5. Process uploaded file
-    # -----------------------------------------
 
     processed_upload = process_uploaded_bug(
         filename=filename,
         content=text,
     )
 
-    # -----------------------------------------
-    # 6. Create BugSubmission
-    # -----------------------------------------
+    detected_environment = extract_environment(text)
 
     bug = BugSubmission(
         title=f"Uploaded bug report: {filename}",
         description=text[:5000],
         stack_trace=text,
         logs=text,
-        environment="Unknown",
+        environment=detected_environment,
     )
-
-    # -----------------------------------------
-    # 7. Run multi-agent analysis
-    # -----------------------------------------
 
     analysis_result = bug_orchestrator.analyze_bug(bug)
 
-    # -----------------------------------------
-    # 8. Save uploaded bug to PostgreSQL
-    # -----------------------------------------
+    detected_language = detect_language(text)
 
     db_bug = save_bug_to_database(
         bug=bug,
         analysis_result=analysis_result,
+        detected_language=detected_language,
     )
 
-    # -----------------------------------------
-    # 9. Return complete analysis result
-    # -----------------------------------------
-
-    return {
-        "message": "Bug report uploaded and analyzed successfully",
-        "status": "success",
-        "bug_id": db_bug.id,
-        "bug": processed_upload,
-
-        # Agent results
-        "triage": analysis_result["triage"],
-        "log_analysis": analysis_result["log_analysis"],
-
-        # RAG results
-        "historical_bugs": analysis_result["historical_bugs"],
-
-        # Gemma AI diagnosis
-        "ai_diagnosis": analysis_result["ai_diagnosis"],
-
-        # Any pipeline errors
-        "errors": analysis_result["errors"],
-    }
+    return build_analysis_response(
+        db_bug=db_bug,
+        analysis_result=analysis_result,
+        bug_data=processed_upload,
+        message="Bug report uploaded and analyzed successfully",
+    )
 
 
 # ============================================================
-# REAL-TIME DASHBOARD STATS
+# HUMAN-CONFIRMED RESOLUTION AND KNOWLEDGE BASE SYNC
 # ============================================================
 
-@router.get("/stats")
-def get_bug_stats():
-    """
-    Return real-time bug statistics from PostgreSQL.
-    """
+@router.post("/{bug_id}/knowledge-base")
+def add_resolved_bug_to_knowledge_base(
+    bug_id: int,
+    confirmation: ResolvedBugConfirmation,
+):
+
+    resolution = confirmation.resolution.strip()
+    root_cause = confirmation.root_cause.strip()
+    fix = confirmation.fix.strip()
+
+    if not resolution or not root_cause or not fix:
+        raise HTTPException(
+            status_code=400,
+            detail="Resolution, root cause and fix cannot be empty.",
+        )
+
+    if confirmation.confirmed_resolved is not True:
+        raise HTTPException(
+            status_code=400,
+            detail="Human resolution confirmation is required.",
+        )
 
     db: Session = SessionLocal()
 
     try:
+        db_bug = (
+            db.query(Bug)
+            .filter(Bug.id == bug_id)
+            .first()
+        )
 
-        # -----------------------------------------
-        # Total number of bugs
-        # -----------------------------------------
+        if db_bug is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Bug with ID {bug_id} was not found.",
+            )
 
+        analysis_result = dict(db_bug.analysis_result or {})
+
+        resolution_data = {
+            "resolution": resolution,
+            "root_cause": root_cause,
+            "fix": fix,
+            "confirmed_resolved": True,
+            "knowledge_base_status": "PENDING_VECTOR_SYNC",
+        }
+
+        # Save resolution in PostgreSQL first.
+        analysis_result["resolution_tracking"] = resolution_data
+        db_bug.analysis_result = analysis_result
+
+        try:
+            db.commit()
+            db.refresh(db_bug)
+
+        except Exception:
+            db.rollback()
+            raise HTTPException(
+                status_code=500,
+                detail="Could not save resolution confirmation.",
+            )
+
+        # Sync the confirmed bug with ChromaDB.
+        try:
+            result = ingest_resolved_bug(
+                bug=db_bug,
+                resolution=resolution,
+                root_cause=root_cause,
+                fix=fix,
+                confirmed_resolved=True,
+            )
+
+        except Exception as error:
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "Resolution was saved in PostgreSQL, "
+                    "but ChromaDB synchronization failed. "
+                    "The record remains pending synchronization. "
+                    f"Error: {str(error)}"
+                ),
+            )
+        
+        # A semantic match is not automatically ingested.
+        # Keep it for human review instead of marking it SYNCED.
+        if result.get("duplicate_detected"):
+            updated_result = dict(db_bug.analysis_result or {})
+            updated_tracking = dict(
+                updated_result.get("resolution_tracking", {})
+            )
+
+            updated_tracking["knowledge_base_status"] = "DUPLICATE_REVIEW"
+            updated_tracking["duplicate_bug_id"] = result["duplicate_bug_id"]
+            updated_tracking["duplicate_distance"] = result["duplicate_distance"]
+            updated_tracking["last_sync_error"] = None
+
+            updated_result["resolution_tracking"] = updated_tracking
+            db_bug.analysis_result = updated_result
+
+            try:
+                db.commit()
+                db.refresh(db_bug)
+            except Exception:
+                db.rollback()
+                raise HTTPException(
+                    status_code=503,
+                    detail=(
+                        "Duplicate was detected, but its review status "
+                        "could not be saved in PostgreSQL."
+                    ),
+                )
+
+            return {
+                "status": "duplicate_review",
+                "message": (
+                    "A similar resolved bug already exists. "
+                    "Manual review is required before ingestion."
+                ),
+                "bug_id": bug_id,
+                "resolution_tracking": updated_tracking,
+                "knowledge_base": result,
+            }
+
+        # Mark the record as synced in PostgreSQL.
+        updated_result = dict(db_bug.analysis_result or {})
+
+        updated_tracking = dict(
+            updated_result.get("resolution_tracking", {})
+        )
+
+        updated_tracking["knowledge_base_status"] = "SYNCED"
+        updated_tracking["vector_id"] = result["bug_id"]
+        updated_tracking["last_sync_error"] = None
+
+        updated_result["resolution_tracking"] = updated_tracking
+        db_bug.analysis_result = updated_result
+
+        try:
+            db.commit()
+            db.refresh(db_bug)
+
+        except Exception:
+            db.rollback()
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "ChromaDB synchronization succeeded, "
+                    "but PostgreSQL status update failed. "
+                    "The vector record may already exist. "
+                    "Use the retry endpoint to reconcile the status."
+                ),
+            )
+
+        return {
+            "status": "success",
+            "message": (
+                "Bug resolution saved and synchronized successfully."
+            ),
+            "bug_id": bug_id,
+            "resolution_tracking": updated_tracking,
+            "knowledge_base": result,
+        }
+
+    finally:
+        db.close()
+
+
+# ============================================================
+# RETRY FAILED KNOWLEDGE BASE SYNCHRONIZATION
+# ============================================================
+
+@router.post("/{bug_id}/knowledge-base/retry")
+def retry_knowledge_base_sync(bug_id: int):
+
+    db: Session = SessionLocal()
+
+    try:
+        db_bug = (
+            db.query(Bug)
+            .filter(Bug.id == bug_id)
+            .first()
+        )
+
+        if db_bug is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Bug with ID {bug_id} was not found.",
+            )
+
+        analysis_result = dict(db_bug.analysis_result or {})
+        tracking = dict(
+            analysis_result.get("resolution_tracking") or {}
+        )
+
+        if not tracking:
+            raise HTTPException(
+                status_code=400,
+                detail="No resolution tracking record found.",
+            )
+
+        if tracking.get("confirmed_resolved") is not True:
+            raise HTTPException(
+                status_code=400,
+                detail="Human resolution confirmation is required.",
+            )
+
+        if tracking.get("knowledge_base_status") == "SYNCED":
+            raise HTTPException(
+                status_code=409,
+                detail="This bug is already synced to the knowledge base.",
+            )
+
+        if tracking.get("knowledge_base_status") != "PENDING_VECTOR_SYNC":
+            raise HTTPException(
+                status_code=400,
+                detail="This bug is not pending vector synchronization.",
+            )
+
+        # Reuse the existing ingestion service.
+        try:
+            result = ingest_resolved_bug(
+                bug=db_bug,
+                resolution=tracking["resolution"],
+                root_cause=tracking["root_cause"],
+                fix=tracking["fix"],
+                confirmed_resolved=True,
+            )
+
+        except Exception as error:
+            tracking["knowledge_base_status"] = "PENDING_VECTOR_SYNC"
+            tracking["last_sync_error"] = str(error)
+
+            analysis_result["resolution_tracking"] = tracking
+            db_bug.analysis_result = analysis_result
+
+            try:
+                db.commit()
+            except Exception:
+                db.rollback()
+
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "Knowledge base synchronization failed again. "
+                    "The bug remains pending for another retry."
+                ),
+            )
+
+        # A semantic match is not a successful vector sync.
+        # Keep the record in review and do not mark it SYNCED.
+        if result.get("duplicate_detected"):
+            tracking["knowledge_base_status"] = "DUPLICATE_REVIEW"
+            tracking["duplicate_bug_id"] = result["duplicate_bug_id"]
+            tracking["duplicate_distance"] = result["duplicate_distance"]
+            tracking["last_sync_error"] = None
+
+            analysis_result["resolution_tracking"] = tracking
+            db_bug.analysis_result = analysis_result
+
+            try:
+                db.commit()
+                db.refresh(db_bug)
+            except Exception:
+                db.rollback()
+                raise HTTPException(
+                    status_code=503,
+                    detail=(
+                        "Duplicate was detected, but its review status "
+                        "could not be saved in PostgreSQL."
+                    ),
+                )
+
+            return {
+                "status": "duplicate_review",
+                "message": (
+                    "A similar bug already exists. "
+                    "Manual review is required before ingestion."
+                ),
+                "bug_id": bug_id,
+                "resolution_tracking": tracking,
+                "knowledge_base": result,
+            }
+
+        # Update PostgreSQL after successful ChromaDB sync.
+        tracking["knowledge_base_status"] = "SYNCED"
+        tracking["vector_id"] = result["bug_id"]
+        tracking["last_sync_error"] = None
+
+        analysis_result["resolution_tracking"] = tracking
+        db_bug.analysis_result = analysis_result
+
+        try:
+            db.commit()
+            db.refresh(db_bug)
+
+        except Exception:
+            db.rollback()
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "ChromaDB synchronization succeeded, "
+                    "but PostgreSQL status update failed. "
+                    "Retry synchronization to reconcile the status."
+                ),
+            )
+
+        return {
+            "status": "success",
+            "message": (
+                "Pending bug successfully synchronized "
+                "with the historical knowledge base."
+            ),
+            "bug_id": bug_id,
+            "vector_id": result["bug_id"],
+            "knowledge_base_status": "SYNCED",
+            "collection_count": result["collection_count"],
+        }
+
+    finally:
+        db.close()
+
+
+# ============================================================
+# DASHBOARD STATS
+# ============================================================
+
+@router.get("/stats")
+def get_bug_stats():
+
+    db: Session = SessionLocal()
+
+    try:
         total_bugs = db.query(Bug).count()
-
-        # -----------------------------------------
-        # Critical severity bugs
-        # -----------------------------------------
 
         critical_bugs = (
             db.query(Bug)
@@ -277,19 +582,11 @@ def get_bug_stats():
             .count()
         )
 
-        # -----------------------------------------
-        # P0/P1 priority bugs
-        # -----------------------------------------
-
         high_priority = (
             db.query(Bug)
             .filter(Bug.priority.in_(["P0", "P1"]))
             .count()
         )
-
-        # -----------------------------------------
-        # Bugs that have been analyzed
-        # -----------------------------------------
 
         analyzed_bugs = (
             db.query(Bug)
@@ -314,15 +611,10 @@ def get_bug_stats():
 
 @router.get("/history")
 def get_bug_history():
-    """
-    Return all previously submitted bugs
-    from PostgreSQL, newest first.
-    """
 
     db: Session = SessionLocal()
 
     try:
-
         bugs = (
             db.query(Bug)
             .order_by(Bug.created_at.desc())
@@ -341,7 +633,11 @@ def get_bug_history():
                     "priority": bug.priority,
                     "component": bug.component,
                     "environment": bug.environment,
+                    "detected_language": (
+                        bug.detected_language or "Unknown"
+                    ),
                     "created_at": bug.created_at.isoformat(),
+                    "analysis_result": bug.analysis_result,
                 }
                 for bug in bugs
             ],

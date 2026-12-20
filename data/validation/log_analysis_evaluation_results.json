@@ -1,0 +1,224 @@
+{
+    "total_cases": 5,
+    "total_checks": 36,
+    "passed_checks": 36,
+    "failed_checks": 0,
+    "field_accuracy": 100.0,
+    "case_results": [
+        {
+            "id": "LOG-001",
+            "fields": {
+                "exception_type": {
+                    "expected": "ConnectionError",
+                    "predicted": "ConnectionError",
+                    "passed": true
+                },
+                "error_message": {
+                    "expected": "Database connection failed",
+                    "predicted": "Database connection failed",
+                    "passed": true
+                },
+                "failure_point": {
+                    "expected": "database.py:42",
+                    "predicted": "database.py:42",
+                    "passed": true
+                },
+                "file_name": {
+                    "expected": "database.py",
+                    "predicted": "database.py",
+                    "passed": true
+                },
+                "method_name": {
+                    "expected": "connect",
+                    "predicted": "connect",
+                    "passed": true
+                },
+                "line_number": {
+                    "expected": 42,
+                    "predicted": 42,
+                    "passed": true
+                },
+                "code_path": {
+                    "expected": "connect -> execute",
+                    "predicted": "connect -> execute",
+                    "passed": true
+                }
+            },
+            "confidence": 0.95,
+            "reasoning": "Detected exception type: ConnectionError Detected error message: Database connection failed Failure point identified at database.py:42 Detected execution path: connect -> execute"
+        },
+        {
+            "id": "LOG-002",
+            "fields": {
+                "exception_type": {
+                    "expected": "NullPointerException",
+                    "predicted": "NullPointerException",
+                    "passed": true
+                },
+                "error_message": {
+                    "expected": "User session is null",
+                    "predicted": "User session is null",
+                    "passed": true
+                },
+                "failure_point": {
+                    "expected": "AuthService.java:55",
+                    "predicted": "AuthService.java:55",
+                    "passed": true
+                },
+                "file_name": {
+                    "expected": "AuthService.java",
+                    "predicted": "AuthService.java",
+                    "passed": true
+                },
+                "class_name": {
+                    "expected": "AuthService",
+                    "predicted": "AuthService",
+                    "passed": true
+                },
+                "method_name": {
+                    "expected": "login",
+                    "predicted": "login",
+                    "passed": true
+                },
+                "line_number": {
+                    "expected": 55,
+                    "predicted": 55,
+                    "passed": true
+                },
+                "code_path": {
+                    "expected": "login -> authenticate",
+                    "predicted": "login -> authenticate",
+                    "passed": true
+                }
+            },
+            "confidence": 0.95,
+            "reasoning": "Detected exception type: NullPointerException Detected error message: User session is null Failure point identified at AuthService.java:55 Detected execution path: login -> authenticate"
+        },
+        {
+            "id": "LOG-003",
+            "fields": {
+                "exception_type": {
+                    "expected": null,
+                    "predicted": null,
+                    "passed": true
+                },
+                "error_message": {
+                    "expected": "Payment processing failed",
+                    "predicted": "Payment processing failed",
+                    "passed": true
+                },
+                "failure_point": {
+                    "expected": null,
+                    "predicted": null,
+                    "passed": true
+                },
+                "file_name": {
+                    "expected": null,
+                    "predicted": null,
+                    "passed": true
+                },
+                "method_name": {
+                    "expected": null,
+                    "predicted": null,
+                    "passed": true
+                },
+                "line_number": {
+                    "expected": null,
+                    "predicted": null,
+                    "passed": true
+                },
+                "code_path": {
+                    "expected": null,
+                    "predicted": null,
+                    "passed": true
+                }
+            },
+            "confidence": 0.44999999999999996,
+            "reasoning": "Detected error message: Payment processing failed"
+        },
+        {
+            "id": "LOG-004",
+            "fields": {
+                "exception_type": {
+                    "expected": null,
+                    "predicted": null,
+                    "passed": true
+                },
+                "error_message": {
+                    "expected": null,
+                    "predicted": null,
+                    "passed": true
+                },
+                "failure_point": {
+                    "expected": null,
+                    "predicted": null,
+                    "passed": true
+                },
+                "file_name": {
+                    "expected": null,
+                    "predicted": null,
+                    "passed": true
+                },
+                "method_name": {
+                    "expected": null,
+                    "predicted": null,
+                    "passed": true
+                },
+                "line_number": {
+                    "expected": null,
+                    "predicted": null,
+                    "passed": true
+                },
+                "code_path": {
+                    "expected": null,
+                    "predicted": null,
+                    "passed": true
+                }
+            },
+            "confidence": 0.3,
+            "reasoning": "Insufficient structured log information was found to identify the failure details."
+        },
+        {
+            "id": "LOG-005",
+            "fields": {
+                "exception_type": {
+                    "expected": "ValueError",
+                    "predicted": "ValueError",
+                    "passed": true
+                },
+                "error_message": {
+                    "expected": "Invalid request",
+                    "predicted": "Invalid request",
+                    "passed": true
+                },
+                "failure_point": {
+                    "expected": "api.py:25",
+                    "predicted": "api.py:25",
+                    "passed": true
+                },
+                "file_name": {
+                    "expected": "api.py",
+                    "predicted": "api.py",
+                    "passed": true
+                },
+                "method_name": {
+                    "expected": "process_request",
+                    "predicted": "process_request",
+                    "passed": true
+                },
+                "line_number": {
+                    "expected": 25,
+                    "predicted": 25,
+                    "passed": true
+                },
+                "code_path": {
+                    "expected": "process_request",
+                    "predicted": "process_request",
+                    "passed": true
+                }
+            },
+            "confidence": 0.95,
+            "reasoning": "Detected exception type: ValueError Detected error message: Invalid request Failure point identified at api.py:25 Detected execution path: process_request"
+        }
+    ]
+}

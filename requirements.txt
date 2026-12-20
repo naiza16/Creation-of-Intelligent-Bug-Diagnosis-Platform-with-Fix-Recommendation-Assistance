@@ -1,6 +1,23 @@
+
+# Backend and API
 fastapi
 uvicorn[standard]
+pydantic
 pydantic-settings
 python-multipart
+
+# Database
+sqlalchemy
+
+# AI and RAG
+chromadb
+sentence-transformers
+requests
+
+# Data Processing and Analytics
+numpy
+scikit-learn
+
+# Testing and Validation
 pytest
 httpx

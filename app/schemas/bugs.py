@@ -1,3 +1,4 @@
+
 from pydantic import BaseModel, Field
 
 
@@ -28,4 +29,29 @@ class BugSubmission(BaseModel):
     environment: str | None = Field(
         default=None,
         description="Environment where the bug occurred",
+    )
+
+
+class ResolvedBugConfirmation(BaseModel):
+    resolution: str = Field(
+        ...,
+        min_length=3,
+        description="Confirmed resolution of the bug",
+    )
+
+    root_cause: str = Field(
+        ...,
+        min_length=3,
+        description="Verified root cause of the bug",
+    )
+
+    fix: str = Field(
+        ...,
+        min_length=3,
+        description="Fix successfully applied to resolve the bug",
+    )
+
+    confirmed_resolved: bool = Field(
+        ...,
+        description="Human confirmation that the bug is resolved",
     )

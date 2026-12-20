@@ -1,0 +1,54 @@
+
+{
+  "evaluation_name": "M4.3 RAG Retrieval Quality Evaluation",
+  "embedding_model": "all-MiniLM-L6-v2",
+  "collection": "historical_bugs",
+  "distance_metric": "l2",
+  "top_k": 5,
+  "relevance_levels": {
+    "not_relevant": 0,
+    "partially_relevant": 1,
+    "highly_relevant": 2
+  },
+  "cases": [
+    {
+      "case_id": "RAG-001",
+      "category": "relevant",
+      "query": "settings screen button alignment incorrect UI layout",
+      "excluded_ids": ["submitted-61"],
+      "relevance_judgments": {
+        "201293": "partially_relevant",
+        "337787": "partially_relevant",
+        "162573": "partially_relevant",
+        "14828": "highly_relevant",
+        "22706": "highly_relevant"
+      }
+    },
+    {
+      "case_id": "RAG-002",
+      "category": "partially_relevant",
+      "query": "database connection timeout while executing SQL query",
+      "excluded_ids": [],
+      "relevance_judgments": {
+        "103070": "partially_relevant",
+        "451620": "not_relevant",
+        "321856": "partially_relevant",
+        "190840": "partially_relevant",
+        "534891": "not_relevant"
+}
+    },
+    {
+      "case_id": "RAG-003",
+      "category": "unrelated",
+      "query": "how to prepare chocolate cake with vanilla frosting",
+      "excluded_ids": [],
+      "relevance_judgments": {
+        "369730": "not_relevant",
+        "423307": "not_relevant",
+        "132947": "not_relevant",
+        "224492": "not_relevant",
+        "450670": "not_relevant"
+      }
+    }
+  ]
+}

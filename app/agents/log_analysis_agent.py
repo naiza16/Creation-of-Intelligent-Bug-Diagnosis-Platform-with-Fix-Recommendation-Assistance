@@ -1,3 +1,4 @@
+
 import re
 
 from app.schemas.bugs import BugSubmission
@@ -6,19 +7,13 @@ from app.schemas.log_analysis import LogAnalysisResult
 
 class LogAnalysisAgent:
     """
-    Rule-based baseline log analysis agent.
+    Rule-based log analysis agent.
 
-    Extracts:
-    - exception type
-    - error message
-    - failure point
-    - file name
-    - class name
-    - method name
-    - line number
-    - code path
-    - confidence
-    - reasoning
+    Supports:
+    - Python stack traces
+    - Java stack traces
+    - Node.js stack traces
+    - C/C++ symbolized stack traces
     """
 
     def analyze(self, bug: BugSubmission) -> LogAnalysisResult:
@@ -27,20 +22,13 @@ class LogAnalysisAgent:
         exception_type = self._extract_exception_type(log_text)
         error_message = self._extract_error_message(log_text)
 
-        failure_point = None
-        file_name = None
-        class_name = None
-        method_name = None
-        line_number = None
-
-        if exception_type:
-            (
-                failure_point,
-                file_name,
-                class_name,
-                method_name,
-                line_number,
-            ) = self._extract_failure_point(log_text)
+        (
+            failure_point,
+            file_name,
+            class_name,
+            method_name,
+            line_number,
+        ) = self._extract_failure_point(log_text)
 
         code_path = self._extract_code_path(log_text)
 
@@ -73,10 +61,6 @@ class LogAnalysisAgent:
         )
 
     def _build_log_text(self, bug: BugSubmission) -> str:
-        """
-        Combine stack trace and logs into a single analysis input.
-        """
-
         return "\n".join(
             value
             for value in [
@@ -88,54 +72,38 @@ class LogAnalysisAgent:
         )
 
     def _extract_exception_type(self, text: str) -> str | None:
-        """
-        Extract exception/error type.
+        cpp_match = re.search(
+            r"\bstd::(runtime_error|logic_error|invalid_argument|"
+            r"out_of_range|overflow_error|underflow_error|"
+            r"domain_error|bad_alloc)\b",
+            text,
+        )
 
-        Examples:
-        ValueError
-        NullPointerException
-        ConnectionError
-        RuntimeError
-        """
+        if cpp_match:
+            return cpp_match.group(1)
 
-        patterns = [
-            r"\b([A-Za-z_][A-Za-z0-9_]*(?:Exception|Error))\b",
-            r"\b([A-Za-z_][A-Za-z0-9_]*Error)\b",
-        ]
+        pattern = (
+            r"\b([A-Za-z_][A-Za-z0-9_]*(?:Exception|Error))\b"
+        )
 
-        for pattern in patterns:
-            match = re.search(pattern, text)
+        match = re.search(pattern, text)
 
-            if match:
-                return match.group(1)
+        if match:
+            return match.group(1)
 
         return None
 
     def _extract_error_message(self, text: str) -> str | None:
-        """
-        Extract the message appearing after the exception type.
-
-        Example:
-        ConnectionError: Database connection timeout
-
-        Returns:
-        Database connection timeout
-        """
-
         patterns = [
-            r"\b[A-Za-z_][A-Za-z0-9_]*(?:Exception|Error)\s*:\s*(.+)",
-            r"(?:ERROR|Error|Exception)\s*:\s*(.+)",
+            r"\b(?:std::)?[A-Za-z_][A-Za-z0-9_]*(?:Exception|Error)\s*:\s*([^\r\n]+)",
+            r"(?:ERROR|Error|Exception)\s*:\s*([^\r\n]+)",
         ]
 
         for pattern in patterns:
             match = re.search(pattern, text)
 
             if match:
-                message = match.group(1).strip()
-
-                # Only keep the first line if the message contains
-                # additional stack-trace lines.
-                return message.splitlines()[0].strip()
+                return match.group(1).strip()
 
         return None
 
@@ -149,18 +117,11 @@ class LogAnalysisAgent:
         str | None,
         int | None,
     ]:
-        """
-        Extract the first stack-trace frame.
 
-        Supported examples:
-
-        File "auth.py", line 42, in login
-
-        at com.example.AuthService.login(AuthService.java:42)
-        """
-
+        # Python stack trace
         python_pattern = (
-            r'File\s+"([^"]+)",\s*line\s+(\d+),\s*in\s+([A-Za-z_][A-Za-z0-9_]*)'
+            r'File\s+"([^"]+)",\s*line\s+(\d+),\s*in\s+'
+            r"([A-Za-z_][A-Za-z0-9_]*)"
         )
 
         match = re.search(python_pattern, text)
@@ -170,16 +131,15 @@ class LogAnalysisAgent:
             line_number = int(match.group(2))
             method_name = match.group(3)
 
-            failure_point = f"{file_name}:{line_number}"
-
             return (
-                failure_point,
+                f"{file_name}:{line_number}",
                 file_name,
                 None,
                 method_name,
                 line_number,
             )
 
+        # Java stack trace
         java_pattern = (
             r"at\s+([A-Za-z_][A-Za-z0-9_$.]*)"
             r"\.([A-Za-z_][A-Za-z0-9_]*)"
@@ -193,13 +153,57 @@ class LogAnalysisAgent:
             method_name = match.group(2)
             file_name = match.group(3)
             line_number = int(match.group(4))
-
             class_name = full_class_name.split(".")[-1]
 
-            failure_point = f"{file_name}:{line_number}"
+            return (
+                f"{file_name}:{line_number}",
+                file_name,
+                class_name,
+                method_name,
+                line_number,
+            )
+
+        # Node.js named and anonymous stack frames
+        node_pattern = (
+            r"^\s*at\s+(?:(.*?)\s+\()?(.+?\.[cm]?[jt]sx?):"
+            r"(\d+):(\d+)\)?\s*$"
+        )
+
+        for match in re.finditer(node_pattern, text, re.MULTILINE):
+            method_name = match.group(1)
+            file_name = match.group(2)
+            line_number = int(match.group(3))
+
+            if method_name:
+                method_name = method_name.strip()
 
             return (
-                failure_point,
+                f"{file_name}:{line_number}",
+                file_name,
+                None,
+                method_name,
+                line_number,
+            )
+
+        # C/C++ symbolized stack trace
+        cpp_pattern = (
+            r"#\d+\s+.*?\bin\s+([A-Za-z_~][A-Za-z0-9_:~]*)"
+            r"\s*\([^)]*\)\s+at\s+(.+?\.(?:cpp|cc|cxx|c)):(\d+)"
+        )
+
+        match = re.search(cpp_pattern, text)
+
+        if match:
+            full_method = match.group(1)
+            file_name = match.group(2)
+            line_number = int(match.group(3))
+
+            parts = full_method.split("::")
+            method_name = parts[-1]
+            class_name = parts[-2] if len(parts) > 1 else None
+
+            return (
+                f"{file_name}:{line_number}",
                 file_name,
                 class_name,
                 method_name,
@@ -209,12 +213,9 @@ class LogAnalysisAgent:
         return None, None, None, None, None
 
     def _extract_code_path(self, text: str) -> str | None:
-        """
-        Extract method/function calls from stack traces.
-        """
-
         methods = []
 
+        # Python stack trace
         python_pattern = (
             r'File\s+"[^"]+",\s*line\s+\d+,\s*in\s+'
             r"([A-Za-z_][A-Za-z0-9_]*)"
@@ -226,6 +227,7 @@ class LogAnalysisAgent:
             if method not in methods:
                 methods.append(method)
 
+        # Java stack trace
         java_pattern = (
             r"at\s+[A-Za-z_][A-Za-z0-9_$.]*"
             r"\.([A-Za-z_][A-Za-z0-9_]*)\("
@@ -237,10 +239,35 @@ class LogAnalysisAgent:
             if method not in methods:
                 methods.append(method)
 
-        if not methods:
-            return None
+        # Node.js stack trace
+        node_pattern = (
+            r"^\s*at\s+(?:(.*?)\s+\()?(.+?\.[cm]?[jt]sx?):"
+            r"\d+:\d+\)?\s*$"
+        )
 
-        return " -> ".join(methods)
+        for match in re.finditer(node_pattern, text, re.MULTILINE):
+            method = match.group(1)
+
+            if method:
+                method = method.strip()
+
+                if method not in methods:
+                    methods.append(method)
+
+        # C/C++ stack trace: extract only method name
+        cpp_pattern = (
+            r"#\d+\s+.*?\bin\s+"
+            r"(?:[A-Za-z_~][A-Za-z0-9_~]*::)*"
+            r"([A-Za-z_~][A-Za-z0-9_~]*)\s*\("
+        )
+
+        for match in re.finditer(cpp_pattern, text):
+            method = match.group(1)
+
+            if method not in methods:
+                methods.append(method)
+
+        return " -> ".join(methods) if methods else None
 
     def _calculate_confidence(
         self,
@@ -250,11 +277,6 @@ class LogAnalysisAgent:
         method_name: str | None,
         line_number: int | None,
     ) -> float:
-        """
-        Calculate a deterministic confidence score
-        based on the information successfully extracted.
-        """
-
         score = 0.30
 
         if exception_type:
@@ -281,10 +303,6 @@ class LogAnalysisAgent:
         failure_point: str | None,
         code_path: str | None,
     ) -> str:
-        """
-        Generate a human-readable explanation of the extraction.
-        """
-
         findings = []
 
         if exception_type:
