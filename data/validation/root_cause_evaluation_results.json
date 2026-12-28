@@ -28,7 +28,7 @@
                     "Detected error message: User session is null",
                     "Detected failure point: AuthService.java:55"
                 ],
-                "reasoning": "The log analysis identified a NullPointerException. This directly indicates that an expected object reference was null when the application attempted to access it."
+                "reasoning": "The current log analysis identified a NullPointerException. Historical defect evidence is used as supporting context only."
             }
         },
         {
@@ -54,7 +54,7 @@
                     "Detected error message: Database connection refused",
                     "Detected failure point: database.py:42"
                 ],
-                "reasoning": "The detected ConnectionError indicates that the application could not establish the required connection. Historical defect evidence is used as supporting context."
+                "reasoning": "The current log analysis identified a ConnectionError. Historical defect evidence is used as supporting context only."
             }
         },
         {
@@ -68,7 +68,7 @@
                 "exception_in_evidence": true
             },
             "predicted": {
-                "root_cause": "The probable root cause is related to the failure indicated by the error message: Invalid request payload",
+                "root_cause": "The probable root cause is related to the failure indicated by the current error message: Invalid request payload",
                 "confidence": 0.65,
                 "supporting_evidence": [
                     "Most similar historical bug: HIST-103",
@@ -80,7 +80,7 @@
                     "Detected error message: Invalid request payload",
                     "Detected failure point: api.py:25"
                 ],
-                "reasoning": "The root-cause hypothesis is primarily based on the detected error message and supported by the most similar historical defect."
+                "reasoning": "The hypothesis is primarily based on current error evidence and supported by historical defects."
             }
         },
         {
@@ -102,7 +102,7 @@
                     "Historical resolution: Applied an application fix.",
                     "Historical bug evidence: Historical application failure."
                 ],
-                "reasoning": "The available evidence is insufficient for a precise root-cause determination, so the hypothesis is based on the retrieved historical defect."
+                "reasoning": "The available evidence is insufficient for a precise root-cause determination."
             }
         },
         {
@@ -132,7 +132,7 @@
                 "exception_in_evidence": true
             },
             "predicted": {
-                "root_cause": "The probable root cause is related to the failure indicated by the error message: Payment amount is invalid",
+                "root_cause": "The probable root cause is related to the failure indicated by the current error message: Payment amount is invalid",
                 "confidence": 0.65,
                 "supporting_evidence": [
                     "Most similar historical bug: HIST-106",
@@ -143,7 +143,7 @@
                     "Detected exception: ValueError",
                     "Detected error message: Payment amount is invalid"
                 ],
-                "reasoning": "The root-cause hypothesis is primarily based on the detected error message and supported by the most similar historical defect."
+                "reasoning": "The hypothesis is primarily based on current error evidence and supported by historical defects."
             }
         }
     ]

@@ -1,0 +1,188 @@
+{
+    "total_cases": 10,
+    "severity_accuracy": 100.0,
+    "priority_accuracy": 100.0,
+    "component_accuracy": 100.0,
+    "case_results": [
+        {
+            "id": "VAL-001",
+            "title": "Production application is completely down",
+            "expected": {
+                "severity": "Critical",
+                "priority": "P0",
+                "component": "Unknown"
+            },
+            "predicted": {
+                "severity": "Critical",
+                "priority": "P0",
+                "component": "Unknown"
+            },
+            "confidence": 0.9,
+            "severity_correct": true,
+            "priority_correct": true,
+            "component_correct": true
+        },
+        {
+            "id": "VAL-002",
+            "title": "Login API returning 500 error",
+            "expected": {
+                "severity": "High",
+                "priority": "P1",
+                "component": "Authentication"
+            },
+            "predicted": {
+                "severity": "High",
+                "priority": "P1",
+                "component": "Authentication"
+            },
+            "confidence": 0.85,
+            "severity_correct": true,
+            "priority_correct": true,
+            "component_correct": true
+        },
+        {
+            "id": "VAL-003",
+            "title": "Database connection timeout",
+            "expected": {
+                "severity": "Medium",
+                "priority": "P2",
+                "component": "Database"
+            },
+            "predicted": {
+                "severity": "Medium",
+                "priority": "P2",
+                "component": "Database"
+            },
+            "confidence": 0.8,
+            "severity_correct": true,
+            "priority_correct": true,
+            "component_correct": true
+        },
+        {
+            "id": "VAL-004",
+            "title": "Button alignment issue",
+            "expected": {
+                "severity": "Low",
+                "priority": "P4",
+                "component": "User Interface"
+            },
+            "predicted": {
+                "severity": "Low",
+                "priority": "P4",
+                "component": "User Interface"
+            },
+            "confidence": 0.7,
+            "severity_correct": true,
+            "priority_correct": true,
+            "component_correct": true
+        },
+        {
+            "id": "VAL-005",
+            "title": "Password reset API failure",
+            "expected": {
+                "severity": "High",
+                "priority": "P1",
+                "component": "Authentication"
+            },
+            "predicted": {
+                "severity": "High",
+                "priority": "P1",
+                "component": "Authentication"
+            },
+            "confidence": 0.85,
+            "severity_correct": true,
+            "priority_correct": true,
+            "component_correct": true
+        },
+        {
+            "id": "VAL-006",
+            "title": "Slow database queries",
+            "expected": {
+                "severity": "Medium",
+                "priority": "P2",
+                "component": "Database"
+            },
+            "predicted": {
+                "severity": "Medium",
+                "priority": "P2",
+                "component": "Database"
+            },
+            "confidence": 0.8,
+            "severity_correct": true,
+            "priority_correct": true,
+            "component_correct": true
+        },
+        {
+            "id": "VAL-007",
+            "title": "API request returns internal server error",
+            "expected": {
+                "severity": "High",
+                "priority": "P1",
+                "component": "API"
+            },
+            "predicted": {
+                "severity": "High",
+                "priority": "P1",
+                "component": "API"
+            },
+            "confidence": 0.85,
+            "severity_correct": true,
+            "priority_correct": true,
+            "component_correct": true
+        },
+        {
+            "id": "VAL-008",
+            "title": "Login occasionally fails",
+            "expected": {
+                "severity": "High",
+                "priority": "P1",
+                "component": "Authentication"
+            },
+            "predicted": {
+                "severity": "High",
+                "priority": "P1",
+                "component": "Authentication"
+            },
+            "confidence": 0.85,
+            "severity_correct": true,
+            "priority_correct": true,
+            "component_correct": true
+        },
+        {
+            "id": "VAL-009",
+            "title": "Profile page rendering issue",
+            "expected": {
+                "severity": "Low",
+                "priority": "P4",
+                "component": "User Interface"
+            },
+            "predicted": {
+                "severity": "Low",
+                "priority": "P4",
+                "component": "User Interface"
+            },
+            "confidence": 0.7,
+            "severity_correct": true,
+            "priority_correct": true,
+            "component_correct": true
+        },
+        {
+            "id": "VAL-010",
+            "title": "Security breach detected",
+            "expected": {
+                "severity": "Critical",
+                "priority": "P0",
+                "component": "Unknown"
+            },
+            "predicted": {
+                "severity": "Critical",
+                "priority": "P0",
+                "component": "Unknown"
+            },
+            "confidence": 0.9,
+            "severity_correct": true,
+            "priority_correct": true,
+            "component_correct": true
+        }
+    ]
+}

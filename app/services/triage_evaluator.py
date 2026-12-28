@@ -7,6 +7,7 @@ from app.schemas.bugs import BugSubmission
 
 
 VALIDATION_FILE = Path("data/validation/validation_cases.json")
+RESULTS_FILE = Path("data/validation/triage_evaluation_results.json")
 
 
 def run_triage_evaluation() -> dict:
@@ -57,13 +58,26 @@ def run_triage_evaluation() -> dict:
 
     total = len(cases)
 
-    return {
+    report = {
         "total_cases": total,
-        "severity_accuracy": severity_correct / total * 100,
-        "priority_accuracy": priority_correct / total * 100,
-        "component_accuracy": component_correct / total * 100,
+        "severity_accuracy": (
+            severity_correct / total * 100 if total else 0
+        ),
+        "priority_accuracy": (
+            priority_correct / total * 100 if total else 0
+        ),
+        "component_accuracy": (
+            component_correct / total * 100 if total else 0
+        ),
         "case_results": results,
     }
+
+    RESULTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+
+    with RESULTS_FILE.open("w", encoding="utf-8") as file:
+        json.dump(report, file, indent=4, ensure_ascii=False)
+
+    return report
 
 
 def main():
@@ -91,6 +105,8 @@ def main():
         print(
             f"Component: {'PASS' if case['component_correct'] else 'FAIL'}"
         )
+
+    print(f"\nReport saved to: {RESULTS_FILE}")
 
 
 if __name__ == "__main__":

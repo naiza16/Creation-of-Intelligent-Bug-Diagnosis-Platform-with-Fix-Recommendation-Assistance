@@ -1,376 +1,502 @@
 # 🐞 Intelligent Bug Diagnosis Platform with Fix Recommendation Assistance
 
-An intelligent software bug diagnosis platform designed to automate bug
-triage, log analysis, historical defect retrieval, and
-root-cause-oriented diagnosis using a multi-agent architecture.
+An AI-powered software defect analysis platform that combines a **multi-agent diagnosis workflow**, **Retrieval-Augmented Generation (RAG)**, semantic search over historical defects, fix recommendations, defect analytics, and continuous knowledge-base growth.
 
-The platform accepts bug reports, stack traces, application logs, and
-environment details, then analyzes them to extract useful diagnostic
-information and classify bugs based on severity, priority, and affected
-components.
+The platform accepts bug reports and available diagnostic information, analyzes them through specialized agents, retrieves relevant historical defects, and produces a structured diagnosis with potential root causes and remediation suggestions.
 
-------------------------------------------------------------------------
+> **Project status:** Core modules for bug submission, triage, log analysis, historical retrieval, multi-agent orchestration, root-cause analysis, duplicate detection, remediation, defect analytics, and resolved-bug ingestion are represented in the current codebase. Testing, evaluation, and final demonstration should be reported according to the latest verified test results—not assumed complete from the presence of evaluation modules.
+
+---
+
+## Table of Contents
+
+- [Project Overview](#-project-overview)
+- [Objectives](#-objectives)
+- [Key Features](#-key-features)
+- [System Architecture](#-system-architecture)
+- [Multi-Agent Workflow](#-multi-agent-workflow)
+- [RAG and Historical Defect Knowledge Base](#-rag-and-historical-defect-knowledge-base)
+- [Defect Analytics](#-defect-analytics)
+- [Knowledge-Base Growth](#-knowledge-base-growth)
+- [Technology Stack and Tools](#-technology-stack-and-tools)
+- [Project Structure](#-project-structure)
+- [Prerequisites](#-prerequisites)
+- [Installation and Setup](#-installation-and-setup)
+- [Running the Application](#-running-the-application)
+- [API Endpoints](#-api-endpoints)
+- [Testing and Evaluation](#-testing-and-evaluation)
+- [Milestone Coverage](#-milestone-coverage)
+- [Configuration and Data](#-configuration-and-data)
+- [Limitations and Future Scope](#-limitations-and-future-scope)
+- [Author](#-author)
+
+---
 
 ## 🚀 Project Overview
 
-Software development teams receive a large number of bug reports
-containing incomplete descriptions, stack traces, logs, and environment
-information. Manually analyzing these reports can be time-consuming and
-inconsistent.
+Software teams handle bug reports containing descriptions, error messages, stack traces, application logs, and environment details. Manually investigating these reports, searching historical issues, identifying root causes, and finding possible fixes can be time-consuming.
 
-This project aims to build an intelligent bug diagnosis system that can:
+This project aims to reduce that effort by combining:
 
--   Analyze submitted bug reports
--   Automatically classify bug severity and priority
--   Identify affected software components
--   Parse stack traces and application logs
--   Extract exception details and failure points
--   Search historical defects using semantic similarity
--   Maintain a historical defect knowledge base
--   Orchestrate multiple specialized diagnosis agents
--   Provide a foundation for automated root-cause analysis and fix
-    recommendations
+1. **Automated bug triage** to classify severity, priority, and affected component.
+2. **Log and exception analysis** to extract useful diagnostic information.
+3. **Historical defect retrieval** using semantic embeddings and vector similarity search.
+4. **Multi-agent diagnosis** for root-cause analysis, duplicate detection, and remediation.
+5. **Defect analytics** to identify recurring patterns and trends.
+6. **Knowledge-base growth** by adding eligible, confirmed resolved bugs to the vector store.
 
-------------------------------------------------------------------------
+The system is designed to assist developers and testers. Its root-cause findings and fix recommendations are potential suggestions and should be reviewed before being treated as verified fixes.
+
+## 🎯 Objectives
+
+- Accept bug reports through text submission and supported file uploads.
+- Process and analyze bug descriptions, logs, and stack traces.
+- Classify bugs by severity, priority, and component.
+- Build and query a historical defect knowledge base.
+- Retrieve semantically similar historical bugs and their available resolution details.
+- Coordinate specialized agents through a central orchestrator.
+- Generate structured root-cause findings and potential fix recommendations.
+- Detect possible duplicate defects.
+- Analyze defect distributions, clusters, and trends.
+- Expand the knowledge base using confirmed resolved defects.
+- Validate the system through unit, API, integration, and end-to-end tests.
+
+---
+
+## ✨ Key Features
+
+### 1. Bug Submission and File Upload
+
+- Submit bug reports through the application interface/API.
+- Upload supported text-based bug report files.
+- Capture available fields such as title, description, component, severity, priority, logs, stack trace, and environment details.
+- Validate and store submitted bug information.
+- Retrieve previously submitted bugs through the bug-history functionality.
+
+The current README/project setup documents `.txt` and `.log` as the intended upload formats. Confirm the accepted extensions and size limits against the current upload endpoint before relying on additional formats.
+
+### 2. Triage Agent
+
+The Triage Agent analyzes the submitted bug and produces classification information, including:
+
+- Severity
+- Priority
+- Affected component
+- Confidence information
+- Explanation/reasoning
+
+The severity and priority labels follow the categories configured by the application.
+
+### 3. Log Analysis Agent
+
+The Log Analysis Agent examines available logs and stack traces to extract information such as:
+
+- Exception type
+- Error message
+- Failure point
+- File, class, and method information
+- Line number and code-path details, when available
+- Confidence and explanation
+
+The agent should handle missing or incomplete diagnostic information without assuming that every submission contains a stack trace.
+
+### 4. Root Cause Analysis Agent
+
+The Root Cause Analysis Agent uses the submitted bug details, available log-analysis output, and retrieved historical defect context to identify potential causes.
+
+It can:
+- Analyze bug descriptions and diagnostic context.
+- Use semantically similar historical defects as supporting evidence.
+- Produce a potential root-cause explanation.
+- Include relevant historical resolution information where available.
+
+A retrieved historical match is supporting context, not proof that the current bug has the same root cause.
+
+### 5. Duplicate Detection Agent
+
+The Duplicate Detection Agent compares a submitted bug with historical defect records.
+
+It can:
+- Retrieve semantically similar bug reports.
+- Identify potential duplicate or related defects.
+- Return similarity information and available metadata.
+- Surface historical resolution details where available.
+
+Similarity is an indicator for review, not an automatic confirmation that two reports are duplicates.
+
+### 6. Remediation Agent
+
+The Remediation Agent generates potential fixes using available bug details and diagnostic context.
+
+It can:
+- Consider bug descriptions and log-analysis findings.
+- Use root-cause findings and retrieved historical resolutions as context.
+- Generate a possible remediation and its explanation.
+- Return structured remediation output.
+
+Recommendations are not automatically applied to source code and must be reviewed and tested by a developer.
+
+### 7. Structured Diagnosis Results
+
+The backend uses Pydantic schemas for structured agent results, including triage, log analysis, root cause, duplicate detection, and remediation.
+
+The final diagnosis can combine the available outputs from the analysis pipeline. If an agent fails or evidence is unavailable, the result should be interpreted in that context.
+
+### 8. Bug History and Dashboard Statistics
+
+The application includes bug storage/history functionality and dashboard statistics for submitted and analyzed bugs. The exact statistics displayed depend on the current frontend and analytics implementation.
+
+---
 
 ## 🏗️ System Architecture
 
-``` text
-                    ┌──────────────────────┐
-                    │      Bug Report      │
-                    │ Title / Description  │
-                    │ Logs / Stack Trace   │
-                    └──────────┬───────────┘
-                               │
-                               ▼
-                    ┌──────────────────────┐
-                    │   Bug Submission     │
-                    │       Module         │
-                    └──────────┬───────────┘
-                               │
-                               ▼
-                    ┌──────────────────────┐
-                    │  Multi-Agent         │
-                    │  Orchestrator        │
-                    └───────┬───────┬──────┘
-                            │       │
-              ┌─────────────┘       └─────────────┐
-              ▼                                   ▼
-      ┌─────────────────┐               ┌─────────────────┐
-      │  Triage Agent   │               │ Log Analysis    │
-      │                 │               │ Agent           │
-      ├─────────────────┤               ├─────────────────┤
-      │ Severity        │               │ Exception       │
-      │ Priority        │               │ Error Message   │
-      │ Component       │               │ Failure Point   │
-      │ Confidence      │               │ File / Method   │
-      └────────┬────────┘               │ Line Number     │
-               │                        │ Code Path       │
-               │                        └────────┬────────┘
-               │                                 │
-               └──────────────┬──────────────────┘
-                              ▼
-                    ┌──────────────────────┐
-                    │   Diagnosis Results  │
-                    │ + Historical Search  │
-                    └──────────────────────┘
+```text
+                         ┌────────────────────────┐
+                         │      User / Tester     │
+                         └────────────┬───────────┘
+                                      │
+                                      ▼
+                         ┌────────────────────────┐
+                         │     Bug Submission     │
+                         │   Text / File Upload   │
+                         └────────────┬───────────┘
+                                      │
+                                      ▼
+                         ┌────────────────────────┐
+                         │    FastAPI Backend     │
+                         │     Bugs API           │
+                         └────────────┬───────────┘
+                                      │
+                                      ▼
+                         ┌────────────────────────┐
+                         │   Bug Orchestrator     │
+                         └────────────┬───────────┘
+                                      │
+                  ┌───────────────────┴───────────────────┐
+                  │                                       │
+                  ▼                                       ▼
+        ┌────────────────────┐                 ┌────────────────────┐
+        │    Triage Agent    │                 │  Log Analysis Agent│
+        │ Severity / Priority│                 │ Exceptions / Logs │
+        │ Component          │                 │ Stack Trace Details│
+        └──────────┬─────────┘                 └──────────┬─────────┘
+                   └───────────────────┬─────────────────┘
+                                       │
+                                       ▼
+                         ┌────────────────────────┐
+                         │ Historical Bug Retrieval│
+                         │ Sentence Transformers  │
+                         │       ChromaDB         │
+                         └────────────┬───────────┘
+                                      │
+                  ┌───────────────────┼───────────────────┐
+                  │                   │                   │
+                  ▼                   ▼                   ▼
+        ┌────────────────┐  ┌────────────────┐  ┌────────────────┐
+        │ Root Cause     │  │ Duplicate      │  │ Remediation    │
+        │ Agent          │  │ Detection Agent │  │ Agent          │
+        └────────────────┘  └────────────────┘  └────────────────┘
+                  │                   │                   │
+                  └───────────────────┼───────────────────┘
+                                      │
+                                      ▼
+                         ┌────────────────────────┐
+                         │ Structured Diagnosis   │
+                         │ and Fix Suggestions    │
+                         └────────────┬───────────┘
+                                      │
+                                      ▼
+                         ┌────────────────────────┐
+                         │ Frontend / API Results │
+                         └────────────────────────┘
+
+
+       Supporting modules:
+       ┌──────────────────────┐    ┌────────────────────────┐
+       │ Defect Analytics     │    │ Confirmed Resolution   │
+       │ Trends / Clustering  │    │ Knowledge-Base Ingest │
+       └──────────────────────┘    └────────────┬───────────┘
+                                                │
+                                                ▼
+                                     ┌──────────────────────┐
+                                     │ ChromaDB Vector Store│
+                                     └──────────────────────┘
 ```
 
-------------------------------------------------------------------------
+---
 
-## ✨ Features
+## 🤖 Multi-Agent Workflow
 
-### 1. Bug Submission
+The platform contains five specialized agents coordinated by the `BugOrchestrator`.
 
-Users can submit:
+| Agent | Responsibility | Main output |
+|---|---|---|
+| Triage Agent | Classifies the submitted bug | Severity, priority, component, confidence/reasoning |
+| Log Analysis Agent | Analyzes logs and stack traces | Exception and failure details |
+| Root Cause Agent | Identifies potential causes using diagnostic and historical context | Root-cause findings |
+| Duplicate Detection Agent | Finds semantically similar defects | Similar bugs and similarity information |
+| Remediation Agent | Suggests possible fixes using available context | Remediation recommendations |
 
--   Bug title
--   Bug description
--   Stack trace
--   Application logs
--   Environment information
+### Orchestration responsibilities
 
-The backend validates and normalizes the submitted information before
-sending it through the analysis pipeline.
+- Coordinate agent execution.
+- Pass relevant structured outputs between dependent agents.
+- Provide historical context to diagnosis components.
+- Combine available results into a consolidated response.
+- Handle individual agent failures and unavailable information.
 
-------------------------------------------------------------------------
+The exact execution order and conditional branches are defined by the current implementation in `app/orchestration/bug_orchestrator.py`.
 
-### 2. Bug Report File Upload
+---
 
-Bug reports can also be uploaded as text files.
+## 🧠 RAG and Historical Defect Knowledge Base
 
-Supported formats:
+The platform uses a Retrieval-Augmented Generation approach to provide historical defect context to diagnosis components.
 
-``` text
-.txt
-.log
-```
+### Historical dataset
 
-Uploaded reports are validated, processed, analyzed, and stored in
-PostgreSQL.
+The project has used the **MSR 2013 Mozilla bug dataset** as its historical defect source. The processed historical corpus previously contained approximately **394,878 records** before the resolved-bug ingestion work. Dataset counts can change after preprocessing, filtering, or new ingestion.
 
-------------------------------------------------------------------------
+Historical records can contain fields such as:
 
-### 3. Triage Agent
+- Bug title and description
+- Short description
+- Severity and priority
+- Component
+- Resolution and other available metadata
 
-The Triage Agent analyzes the bug report and determines:
+### RAG pipeline
 
--   Severity
--   Priority
--   Affected component
--   Confidence score
--   Reasoning
-
-Severity levels:
-
-``` text
-Critical
-High
-Medium
-Low
-```
-
-Priority levels:
-
-``` text
-P0
-P1
-P2
-P3
-P4
-```
-
-------------------------------------------------------------------------
-
-### 4. Log Analysis Agent
-
-The Log Analysis Agent extracts structured information from stack traces
-and application logs.
-
-It identifies:
-
--   Exception type
--   Error message
--   Failure point
--   File name
--   Class name
--   Method name
--   Line number
--   Code path
--   Confidence
--   Reasoning
-
-The current implementation supports different stack-trace formats,
-including Python and Java traces.
-
-------------------------------------------------------------------------
-
-### 5. Multi-Agent Orchestration
-
-The orchestration layer coordinates the diagnosis agents.
-
-Current flow:
-
-``` text
-Bug Submission
-      │
-      ├──► Triage Agent
-      │
-      └──► Log Analysis Agent
-                  │
-                  ▼
-          Combined Analysis
-```
-
-Agent failures are handled independently so that failure of one analysis
-component does not unnecessarily terminate the complete pipeline.
-
-------------------------------------------------------------------------
-
-### 6. PostgreSQL Bug Storage
-
-Submitted bugs and their analysis results are stored in PostgreSQL.
-
-Stored information includes:
-
--   Bug ID
--   Title
--   Description
--   Stack trace
--   Logs
--   Environment
--   Severity
--   Priority
--   Component
--   Creation timestamp
-
-------------------------------------------------------------------------
-
-### 7. Bug History
-
-Previously submitted bugs can be retrieved through the backend and
-displayed in the frontend.
-
-The history module provides:
-
--   Bug ID
--   Bug title
--   Description
--   Severity
--   Priority
--   Component
--   Environment
--   Submission timestamp
-
-------------------------------------------------------------------------
-
-### 8. Bug Statistics
-
-The dashboard retrieves real-time statistics from PostgreSQL, including:
-
--   Total bugs
--   Critical bugs
--   High-priority bugs
--   Analyzed bugs
-
-------------------------------------------------------------------------
-
-## 🧠 Historical Defect Knowledge Base
-
-The project includes a historical software defect knowledge base based
-on the MSR 2013 Mozilla bug dataset.
-
-The knowledge-base pipeline is:
-
-``` text
-Raw Historical Dataset
-        │
-        ▼
-Data Cleaning & Standardization
-        │
-        ▼
+```text
+Historical Bug Dataset
+          │
+          ▼
+Data Cleaning and Preprocessing
+          │
+          ▼
 Processed Bug Records
-        │
-        ▼
-Embedding Preparation
-        │
-        ▼
-Sentence Embeddings
-        │
-        ▼
-ChromaDB Vector Store
-        │
-        ▼
-Semantic Similarity Search
+          │
+          ▼
+Text / Embedding Preparation
+          │
+          ▼
+Sentence Transformer Embeddings
+          │
+          ▼
+ChromaDB Vector Collection
+          │
+          ▼
+Semantic Similarity Retrieval
+          │
+          ▼
+Historical Context Construction
+          │
+          ▼
+Diagnosis and Remediation
 ```
 
-Historical records contain information such as:
+### Embedding model
 
--   Bug descriptions
--   Short descriptions
--   Severity
--   Priority
--   Components
--   Resolutions
+`sentence-transformers/all-MiniLM-L6-v2`
 
-------------------------------------------------------------------------
+This model converts bug text into dense vector representations so that semantically related bug reports can be retrieved even when their wording differs.
 
-## 🔎 Semantic Bug Retrieval
+### Vector database
 
-The platform uses semantic embeddings to search for historically similar
-bugs.
+**ChromaDB** stores embeddings together with metadata used to identify and describe historical defect records.
 
-The current embedding model is:
+### Retrieval configuration
 
-``` text
-all-MiniLM-L6-v2
-```
+The implementation discussed and tested uses:
+- ChromaDB collection: `historical_bugs`
+- Embedding model: `all-MiniLM-L6-v2`
+- Retrieval top-K: 5 in the tested retrieval workflow
+- Semantic duplicate threshold: 1.05 in the resolved-bug ingestion workflow
 
-The vector store is:
+Thresholds and retrieval settings are implementation parameters and may be adjusted as evaluation results become available. A distance threshold should not be interpreted as a probability or percentage.
 
-``` text
-ChromaDB
-```
+### Historical context in diagnosis
 
-General retrieval flow:
+Retrieved records may provide:
+- Similar bug descriptions
+- Affected component
+- Historical resolution
+- Root-cause information
+- Suggested fix information
 
-``` text
-New Bug Report
-      │
-      ▼
+The system uses this information as context for diagnosis; historical similarity does not guarantee an identical cause or fix.
+
+---
+
+## 📊 Defect Analytics
+
+The analytics module analyzes available defect records and exposes aggregated information through the analytics API.
+
+Analytics capabilities implemented or represented in the service layer include:
+
+- Severity distribution
+- Priority distribution
+- Component-wise defect distribution
+- Recurring error and exception patterns
+- Root-cause and resolution patterns
+- Duplicate-related patterns
+- Semantic clustering of similar bug reports
+- Time-based defect trends
+- Filtering by supported attributes such as component, severity, priority, and date range
+
+### Semantic clustering
+
+The clustering service uses:
+- Sentence-transformer embeddings
+- `MiniBatchKMeans` from scikit-learn
+
+The previously tested clustering workflow used five clusters and a sample of 5,000 records. These are configuration choices, not universal limits.
+
+---
+
+## 🌱 Knowledge-Base Growth
+
+The platform supports adding eligible, confirmed resolved bugs to the historical vector knowledge base.
+
+### Resolved-bug ingestion flow
+
+```text
+Submitted Bug
+     │
+     ▼
+Explicit Resolution Confirmation
+     │
+     ▼
+Validate Required Information
+     │
+     ▼
+Check for Similar / Duplicate Record
+     │
+     ▼
 Generate Embedding
-      │
-      ▼
-Vector Similarity Search
-      │
-      ▼
-Retrieve Similar Historical Bugs
-      │
-      ▼
-Use Retrieved Context for Diagnosis
+     │
+     ▼
+Insert or Synchronize in ChromaDB
+     │
+     ▼
+Update Ingestion Status
+     │
+     ▼
+Available for Future Retrieval
 ```
 
-This provides the foundation for future root-cause analysis and fix
-recommendation capabilities.
+### Ingestion requirements
 
-------------------------------------------------------------------------
+- The bug must be explicitly confirmed as resolved.
+- Resolution, root cause, fix, and required bug information must be provided.
+- Potential duplicate records are checked before ingestion.
+- A vector embedding and associated metadata are stored in ChromaDB.
+- Ingestion/synchronization status is maintained.
+- Failed synchronization can be retried through the supported API operation.
+- Newly ingested records can be used in later semantic retrieval.
 
-## 🛠️ Technology Stack
+Stack traces and logs can add useful context but are optional for the resolved-bug ingestion function.
 
-### Backend
+### Ingestion API operations
 
--   Python 3.12
--   FastAPI
--   Pydantic
--   SQLAlchemy
--   PostgreSQL
+The current API implementation includes:
+- `POST /bugs/{bug_id}/knowledge-base`
+- `POST /bugs/{bug_id}/knowledge-base/retry`
 
-### AI / Data Processing
+A previously tested example successfully ingested a confirmed resolved submitted bug and retrieved it from the vector store afterward.
 
--   Sentence Transformers
--   `all-MiniLM-L6-v2`
--   ChromaDB
--   Semantic Similarity Search
--   Rule-based Agent Logic
+---
+
+## 🧰 Technology Stack and Tools
+
+### Backend and API
+
+| Technology | Usage |
+|---|---|
+| Python 3.12 | Main backend programming language / recommended development version |
+| FastAPI | REST API and backend application |
+| Uvicorn | ASGI server |
+| Pydantic | Request validation and structured response schemas |
+| Pydantic Settings | Application configuration |
+| SQLAlchemy | Relational database ORM and database access |
+| PostgreSQL | Storage for submitted bug records and application data |
+| python-multipart | Multipart form and file-upload support |
+
+### AI, LLM, and RAG
+
+| Technology | Usage |
+|---|---|
+| Ollama | Local language-model runtime |
+| `requests` | HTTP communication with the configured Ollama service |
+| Sentence Transformers | Text embedding generation |
+| `all-MiniLM-L6-v2` | Sentence embedding model |
+| ChromaDB | Vector storage and similarity retrieval |
+| RAG | Supplying retrieved historical defect context to diagnosis |
+
+### Data Processing and Analytics
+
+| Technology | Usage |
+|---|---|
+| NumPy | Numerical operations |
+| scikit-learn | `MiniBatchKMeans` clustering and related ML utilities |
+| Python standard library | JSON processing, regular expressions, dates, paths, counters, and utilities |
 
 ### Frontend
 
--   React
--   Vite
--   Tailwind CSS
--   React Router
+The existing project README identifies the frontend stack as:
 
-### Testing
+- React
+- Vite
+- Tailwind CSS
+- React Router
+- JavaScript / JSX
+- CSS
 
--   Pytest
--   HTTPX
--   FastAPI Test Client
+### Testing and API Verification
+
+| Tool | Usage |
+|---|---|
+| Pytest | Unit and integration test execution |
+| HTTPX | HTTP requests and API testing |
+| FastAPI TestClient | API endpoint testing |
+| Postman | Manual API testing and endpoint verification |
 
 ### Development Tools
 
--   Git
--   GitHub
--   Postman
+- Visual Studio Code
+- PowerShell (Windows development environment)
+- Git
+- GitHub
+- Python virtual environments (`venv`)
+- PostgreSQL
+- Ollama
 
-------------------------------------------------------------------------
+---
 
 ## 📁 Project Structure
 
-``` text
+The following structure reflects the backend files and frontend layout identified during project development. Some folders may contain additional files not listed here.
+
+```text
 bug-diagnosis/
 │
 ├── app/
 │   ├── agents/
-│   │   ├── __init__.py
+│   │   ├── triage_agent.py
 │   │   ├── log_analysis_agent.py
-│   │   └── triage_agent.py
+│   │   ├── root_cause_agent.py
+│   │   ├── duplicate_detection_agent.py
+│   │   └── remediation_agent.py
+│   │
+│   ├── ai/
+│   │   ├── ollama_client.py
+│   │   └── test_ai_client.py
 │   │
 │   ├── api/
-│   │   ├── __init__.py
-│   │   └── bugs.py
+│   │   ├── bugs.py
+│   │   └── analytics.py
 │   │
 │   ├── core/
-│   │   ├── __init__.py
 │   │   ├── config.py
 │   │   ├── database.py
 │   │   ├── init_db.py
@@ -380,47 +506,61 @@ bug-diagnosis/
 │   │   └── bug.py
 │   │
 │   ├── orchestration/
-│   │   ├── __init__.py
-│   │   └── bug_orchestrator.py
+│   │   ├── bug_orchestrator.py
+│   │   └── bug_orchestrator_backup.py
 │   │
 │   ├── schemas/
-│   │   ├── __init__.py
 │   │   ├── bugs.py
+│   │   ├── triage.py
 │   │   ├── log_analysis.py
-│   │   └── triage.py
+│   │   ├── root_cause.py
+│   │   ├── duplicate_detection.py
+│   │   └── remediation.py
 │   │
 │   ├── services/
-│   │   ├── __init__.py
 │   │   ├── accuracy_validator.py
+│   │   ├── actual_remediation_evaluator.py
+│   │   ├── analytics_service.py
+│   │   ├── bug_clustering_service.py
 │   │   ├── bug_processor.py
 │   │   ├── build_vector_store.py
 │   │   ├── data_quality_check.py
 │   │   ├── duplicate_check.py
+│   │   ├── duplicate_detection_evaluator.py
+│   │   ├── historical_bug_retriever.py
 │   │   ├── historical_dataset_processor.py
+│   │   ├── language_detector.py
+│   │   ├── log_analysis_evaluator.py
+│   │   ├── ollama_remediation_evaluator.py
 │   │   ├── prepare_embedding_data.py
+│   │   ├── rag_service.py
+│   │   ├── remediation_evaluator.py
+│   │   ├── resolved_bug_ingestion.py
+│   │   ├── retrieval_evaluator.py
+│   │   ├── root_cause_evaluator.py
 │   │   ├── search_similar_bugs.py
-│   │   └── test_embeddings.py
+│   │   ├── test_embeddings.py
+│   │   ├── test_historical_retriever.py
+│   │   ├── test_rag_service.py
+│   │   └── triage_evaluator.py
 │   │
 │   └── main.py
 │
 ├── frontend/
-│   ├── public/
 │   └── src/
 │       ├── components/
 │       │   ├── Sidebar.jsx
 │       │   └── StatCard.jsx
-│       │
 │       ├── pages/
+│       │   ├── Analytics.jsx
 │       │   ├── BugHistory.jsx
 │       │   └── SubmitBug.jsx
-│       │
-│       ├── App.css
 │       ├── App.jsx
+│       ├── App.css
 │       ├── index.css
 │       └── main.jsx
 │
 ├── tests/
-│   ├── __init__.py
 │   ├── test_bug_orchestrator.py
 │   ├── test_bug_submission.py
 │   ├── test_health.py
@@ -430,375 +570,311 @@ bug-diagnosis/
 │   └── test_triage_api.py
 │
 ├── docs/
-│   ├── M1.1_Research_and_Technical_Understanding.md
-│   └── M1.2_System_Architecture.md
+├── data/
+│   ├── raw/
+│   ├── processed/
+│   └── chroma/
 │
 ├── requirements.txt
 ├── .env.example
 ├── .gitignore
-├── test_bug.txt
-└── test_bug_2.txt
+└── README.md
 ```
 
-------------------------------------------------------------------------
+---
 
-## ⚙️ Installation
+## 💻 Prerequisites
 
-### 1. Clone the Repository
+Install the following before running the application:
 
-``` bash
+- Python 3.12 (recommended)
+- Node.js and npm
+- PostgreSQL
+- Ollama, with the language model configured for the project
+- Git
+
+The backend, frontend, database, and Ollama service must be configured to use the appropriate local ports and connection settings.
+
+---
+
+## ⚙️ Installation and Setup
+
+### 1. Clone the repository
+
+```bash
 git clone https://github.com/naiza16/Creation-of-Intelligent-Bug-Diagnosis-Platform-with-Fix-Recommendation-Assistance.git
+
 cd Creation-of-Intelligent-Bug-Diagnosis-Platform-with-Fix-Recommendation-Assistance
 ```
 
-------------------------------------------------------------------------
+### 2. Create and activate a virtual environment
 
-### 2. Create Python Virtual Environment
+**Windows PowerShell:**
 
-Python 3.12 is recommended.
-
-Windows:
-
-``` powershell
+```powershell
 py -3.12 -m venv env
-```
-
-Activate:
-
-``` powershell
 .\env\Scripts\Activate.ps1
 ```
 
-------------------------------------------------------------------------
+### 3. Install backend dependencies
 
-### 3. Install Dependencies
-
-``` bash
+```powershell
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-------------------------------------------------------------------------
+The dependency file should include the packages used by the current source code, including FastAPI, Uvicorn, Pydantic, Pydantic Settings, SQLAlchemy, ChromaDB, Sentence Transformers, NumPy, scikit-learn, Requests, python-multipart, Pytest, and HTTPX.
 
-### 4. Configure Environment Variables
+### 4. Configure environment variables
 
-Create your local `.env` file from `.env.example`.
+Create a local `.env` file from the example:
 
-Windows:
-
-``` powershell
+```powershell
 Copy-Item .env.example .env
 ```
 
-Update the PostgreSQL configuration according to your local setup.
+Set the database connection and other required configuration values in `.env`, according to `app/core/config.py`.
 
-> `.env` is intentionally excluded from Git.
+Do not commit `.env` or expose database passwords, API keys, or other secrets.
 
-------------------------------------------------------------------------
+### 5. Configure PostgreSQL
 
-## 🗄️ PostgreSQL Setup
+Create the database configured by the project. The earlier project setup used:
 
-Create the project database:
-
-``` sql
+```sql
 CREATE DATABASE bug_diagnosis;
 ```
 
 Initialize the database tables:
 
-``` bash
+```powershell
 python -m app.core.init_db
 ```
 
-------------------------------------------------------------------------
+If your `.env` uses a different database name, use that configured database instead.
 
-## ▶️ Running the Backend
+### 6. Configure Ollama
 
-From the project root:
+Install and start Ollama, then ensure the model configured by the project is available locally.
 
-``` bash
+The application communicates with Ollama through the client in:
+
+```text
+app/ai/ollama_client.py
+```
+
+Check `app/core/config.py` and the Ollama client for the expected host, model name, and request configuration. Do not assume a model name or port that differs from your local configuration.
+
+### 7. Install frontend dependencies
+
+```powershell
+cd frontend
+npm install
+```
+
+---
+
+## ▶️ Running the Application
+
+Run each service in its own terminal.
+
+### Terminal 1 — PostgreSQL
+
+Ensure the PostgreSQL service is running and the configured database is accessible.
+
+### Terminal 2 — Ollama
+
+Start the Ollama service using your local installation. Confirm that the configured model is available.
+
+### Terminal 3 — Backend
+
+From the project root, with the Python virtual environment activated:
+
+```powershell
 uvicorn app.main:app --reload
 ```
 
-Backend:
+The backend is typically available at:
 
-``` text
+```text
 http://127.0.0.1:8000
 ```
 
-FastAPI Swagger documentation:
+FastAPI Swagger UI:
 
-``` text
+```text
 http://127.0.0.1:8000/docs
 ```
 
-------------------------------------------------------------------------
+### Terminal 4 — Frontend
 
-## ▶️ Running the Frontend
-
-Open another terminal:
-
-``` powershell
+```powershell
 cd frontend
-npm install
 npm run dev
 ```
 
-Frontend will normally be available at:
+Vite displays the frontend URL in the terminal, commonly:
 
-``` text
+```text
 http://localhost:5173
 ```
 
-If port `5173` is already occupied, Vite may automatically use another
-available port.
+Use the exact URL printed by Vite if it selects another port.
 
-------------------------------------------------------------------------
+---
 
 ## 🔌 API Endpoints
 
-### Health Check
+The backend exposes bug-management and analytics APIs through FastAPI.
 
-``` http
-GET /health
-```
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/health` | Health check |
+| POST | `/bugs/` | Submit a bug |
+| POST | `/bugs/upload` | Upload a bug report |
+| GET | `/bugs/stats` | Retrieve bug statistics |
+| GET | `/bugs/history` | Retrieve bug history |
+| POST | `/bugs/{bug_id}/knowledge-base` | Ingest an eligible resolved bug into the knowledge base |
+| POST | `/bugs/{bug_id}/knowledge-base/retry` | Retry knowledge-base synchronization |
+| GET | `/analytics/defects` | Retrieve defect analytics |
 
-### Submit Bug
+> The exact HTTP methods, route prefixes, request fields, query parameters, and response schemas should be checked in `app/api/bugs.py`, `app/api/analytics.py`, and the registered routers in `app/main.py`. Use `/docs` for the live API contract.
 
-``` http
-POST /bugs/
-```
+---
 
-### Upload Bug Report
+## 🧪 Testing and Evaluation
 
-``` http
-POST /bugs/upload
-```
+### Run the test suite
 
-### Bug Statistics
-
-``` http
-GET /bugs/stats
-```
-
-### Bug History
-
-``` http
-GET /bugs/history
-```
-
-------------------------------------------------------------------------
-
-## 🧪 Testing
-
-Run the complete test suite:
-
-``` bash
+```powershell
 pytest
 ```
 
-The test suite covers:
+Verbose execution:
 
--   Health API
--   Bug submission
--   Bug orchestration
--   Triage Agent
--   Triage API
--   Log Analysis Agent
--   Log Analysis API
-
-Example:
-
-``` bash
+```powershell
 pytest -v
 ```
 
-------------------------------------------------------------------------
+Run a focused test file:
 
-## 📊 Development Status
-
-  Module                               Status
-  ------------------------------------ --------------
-  Research & Technical Understanding   ✅ Completed
-  System Architecture                  ✅ Completed
-  Bug Submission Module                ✅ Completed
-  File Upload                          ✅ Completed
-  PostgreSQL Integration               ✅ Completed
-  Bug History                          ✅ Completed
-  Dashboard Statistics                 ✅ Completed
-  Triage Agent                         ✅ Completed
-  Log Analysis Agent                   ✅ Completed
-  Multi-Agent Orchestration            ✅ Completed
-  Accuracy Validation                  ✅ Completed
-  Historical Defect Dataset            ✅ Completed
-  Data Processing                      ✅ Completed
-  Semantic Embeddings                  ✅ Completed
-  ChromaDB Vector Store                ✅ Completed
-  Semantic Bug Retrieval               ✅ Completed
-  Root Cause Analysis Agent            🔄 Planned
-  Duplicate Detection Agent            🔄 Planned
-  Remediation Agent                    🔄 Planned
-  LLM Integration                      🔄 Planned
-  End-to-End RAG Diagnosis             🔄 Planned
-
-------------------------------------------------------------------------
-
-## 🔮 Future Enhancements
-
-The next development phase will focus on integrating the currently
-prepared historical defect retrieval pipeline with an LLM-based
-diagnosis workflow.
-
-Planned components include:
-
-### Root Cause Analysis Agent
-
-Analyze:
-
--   Bug description
--   Stack trace
--   Log analysis
--   Similar historical defects
-
-to identify the most probable root cause.
-
-### Duplicate Detection Agent
-
-Compare a newly submitted bug against historical defects to identify
-potentially duplicate reports.
-
-### Remediation Agent
-
-Generate actionable fix recommendations based on:
-
--   Root cause
--   Error context
--   Historical resolutions
--   Retrieved similar bugs
-
-### LLM Integration
-
-The planned architecture includes a local LLM runtime such as Ollama
-with a suitable model for intelligent reasoning.
-
-Target architecture:
-
-``` text
-                    Bug Report
-                        │
-                        ▼
-                 Triage Agent
-                        │
-                        ▼
-              Log Analysis Agent
-                        │
-                        ▼
-             Semantic Retrieval
-                        │
-                        ▼
-              Historical Bugs
-                        │
-                        ▼
-             Root Cause Agent
-                        │
-                        ▼
-             Remediation Agent
-                        │
-                        ▼
-              Fix Recommendation
+```powershell
+pytest -v tests/test_bug_orchestrator.py
 ```
 
-------------------------------------------------------------------------
+Run the resolved-bug ingestion tests:
 
-## 🎯 Project Objective
-
-The ultimate goal of this project is to assist software development
-teams in reducing the manual effort required for bug investigation.
-
-### Traditional Workflow
-
-``` text
-Bug Report
-    ↓
-Manual Log Investigation
-    ↓
-Search Historical Bugs
-    ↓
-Identify Root Cause
-    ↓
-Research Possible Fix
-    ↓
-Implement Fix
+```powershell
+pytest -q tests/test_resolved_bug_ingestion.py
 ```
 
-### Proposed Intelligent Workflow
+### Evaluation modules
 
-``` text
-Bug Report
-    ↓
-Automated Triage
-    ↓
-Automated Log Analysis
-    ↓
-Historical Defect Retrieval
-    ↓
-Root Cause Analysis
-    ↓
-Fix Recommendation
-```
+The service layer contains evaluation utilities for several system components:
 
-------------------------------------------------------------------------
+- Triage classification accuracy
+- Log-analysis evaluation
+- Root-cause evaluation
+- Duplicate-detection evaluation
+- Remediation evaluation
+- Actual remediation assessment
+- Retrieval evaluation
+- RAG and historical retrieval checks
+- Data-quality validation
 
-## 🧪 Example Bug Analysis
+### Validation areas
 
-Example input:
+The complete validation plan should cover:
 
-``` text
-Payment API is returning a 500 Internal Server Error.
+1. Bug submission and file upload.
+2. Different bug categories and incomplete reports.
+3. Triage classification against available reference labels.
+4. Exception and stack-trace extraction.
+5. Historical retrieval relevance.
+6. Duplicate detection quality, including precision and recall where labelled data is available.
+7. Root-cause and remediation output quality.
+8. Insufficient-evidence behaviour.
+9. Knowledge-base ingestion, retry, and post-ingestion retrieval.
+10. Analytics filters and aggregation correctness.
+11. Agent context propagation and failure handling.
+12. Response time, retrieval latency, and knowledge-base scaling.
 
-Users are unable to complete payments during checkout.
+The existence of an evaluator module does not by itself establish that an evaluation has been completed. Record the dataset, test conditions, metrics, and actual results when reporting performance.
 
-java.lang.NullPointerException:
-Cannot invoke "User.getId()" because "user" is null
+---
 
-at PaymentService.processPayment(PaymentService.java:128)
-```
+## 🧭 Milestone Coverage
 
-Expected analysis:
+### Milestone 1 — Research, Architecture, and Historical Knowledge Base
 
-``` text
-Exception Type : NullPointerException
-Failure Point : PaymentService.java
-Method        : processPayment
-Line Number   : 128
-Component     : Payment/API
-Environment   : Production
-```
+- Research into defect analysis, RAG, embeddings, and semantic retrieval.
+- System architecture and workflow design.
+- Bug submission and file-upload foundation.
+- Historical Mozilla defect dataset processing.
+- Embedding preparation and ChromaDB vector indexing.
+- Semantic retrieval of similar historical bugs.
 
-The extracted information can then be used by downstream diagnosis and
-retrieval components.
+### Milestone 2 — Intelligent Bug Analysis and Orchestration
 
-------------------------------------------------------------------------
+- Triage Agent for severity, priority, and component classification.
+- Log Analysis Agent for exceptions, stack traces, and failure details.
+- Structured Pydantic schemas.
+- Central bug orchestration.
+- Backend APIs and persistence of submitted bug information.
 
-## 🔐 Data & Security
+### Milestone 3 — Root Cause, Duplicate Detection, and Fix Recommendation
 
-Sensitive configuration files are excluded from version control.
+- Root Cause Analysis Agent.
+- Duplicate Detection Agent.
+- Remediation Agent.
+- Historical context retrieval for diagnosis.
+- Context sharing between agents.
+- Consolidated diagnosis and remediation output.
 
-Ignored files include:
+### Milestone 4 — Analytics, Knowledge Growth, Validation, and Documentation
 
-``` text
-.env
-env/
-.venv/
-__pycache__/
-data/raw/
-data/processed/
-data/chroma/
-```
+**M4.1 — Defect Pattern Analytics**
+- Severity, priority, and component analysis.
+- Recurring patterns and defect trends.
+- Semantic clustering and analytics filters.
 
-The historical dataset and generated vector database are maintained
-locally and are not included in the Git repository.
+**M4.2 — Knowledge-Base Growth**
+- Explicit confirmation of resolved bugs.
+- Required-field validation and duplicate checks.
+- Embedding generation and ChromaDB ingestion.
+- Synchronization status and retry support.
 
-------------------------------------------------------------------------
+**M4.3 — End-to-End Testing and Validation**
+- Functional, API, integration, and end-to-end testing.
+- Agent and retrieval evaluation.
+- Remediation assessment.
+- Insufficient-evidence and failure-path validation.
+- Latency and scaling measurements.
+
+**M4.4 — Documentation and Final Demonstration**
+- Architecture and technical documentation.
+- Agent, RAG, data-model, and API documentation.
+- Final project report.
+- Demonstration of at least five distinct bug scenarios.
+- Demonstration of diagnosis, historical evidence, knowledge-base growth, and analytics.
+
+---
+
+## ⚠️ Limitations and Future Scope
+
+Potential areas for further improvement include:
+
+- More extensive labelled datasets for objective accuracy measurement.
+- Broader testing across programming languages and stack-trace formats.
+- Improved duplicate-detection thresholds based on precision/recall evaluation.
+- More rigorous evaluation of root-cause and fix recommendation quality.
+- Explicit handling and presentation of insufficient historical evidence.
+- Performance benchmarking with larger vector collections.
+- Authentication, authorization, and role-based access where required.
+- More detailed audit history for diagnosis and knowledge-base updates.
+- Deployment configuration and production monitoring.
+
+---
 
 ## 👩‍💻 Author
 
@@ -806,290 +882,10 @@ locally and are not included in the Git repository.
 
 GitHub: [@naiza16](https://github.com/naiza16)
 
-------------------------------------------------------------------------
+**Repository:** [Intelligent Bug Diagnosis Platform with Fix Recommendation Assistance](https://github.com/naiza16/Creation-of-Intelligent-Bug-Diagnosis-Platform-with-Fix-Recommendation-Assistance)
+
+---
 
 ## 📄 License
 
-This project is currently developed as an academic/internship project.
-
-------------------------------------------------------------------------
-
-## 🧩 Milestone 3: Advanced Diagnosis and Fix Recommendation
-
-This milestone extends the initial triage and log analysis workflow with
-historical-context-aware diagnosis and remediation.
-
-### 1. Root Cause Analysis Agent
-
-The Root Cause Analysis Agent uses submitted bug information, available
-log analysis, and relevant historical defect context to identify
-potential causes.
-
--   Analyze the bug description and diagnostic information.
--   Use relevant historical defects retrieved through semantic search.
--   Identify potential root causes and explain the reasoning.
--   Include supporting historical evidence where available.
--   Treat retrieved matches as supporting evidence rather than proof of
-    the current bug's cause.
-
-### 2. Duplicate Detection Agent
-
-The Duplicate Detection Agent compares a submitted bug with historical
-and previously submitted defects.
-
--   Retrieve semantically similar defect reports.
--   Identify potential duplicate or related reports.
--   Return similarity scores and relevant defect metadata.
--   Expose historical resolution information when available.
-
-### 3. Remediation Agent
-
-The Remediation Agent generates potential fixes using submitted bug
-details and available diagnostic context.
-
--   Consider bug details, log analysis, and root cause findings.
--   Use relevant historical resolutions as context.
--   Generate an explanation with the proposed remediation.
--   Return structured remediation information.
--   Avoid presenting an unverified recommendation as a confirmed fix.
-
-### 4. Integrated Diagnosis Workflow
-
-``` text
-Bug Submission
-      |
-      v
-  Triage Agent
-      |
-      v
-Log Analysis Agent
-      |
-      v
-Historical Defect Retrieval
-      |
-      +-----------------------+
-      |                       |
-      v                       v
-Root Cause Analysis     Duplicate Detection
-      |                       |
-      +-----------+-----------+
-                  |
-                  v
-           Remediation Agent
-                  |
-                  v
-       Structured Diagnosis Report
-```
-
-The orchestration layer coordinates the specialized agents and combines
-their results. Individual agent failures are handled by the
-orchestration layer.
-
-------------------------------------------------------------------------
-
-## 📈 Milestone 4.1: Defect Pattern Analytics
-
-The platform includes defect analytics to identify recurring patterns
-and trends across available bug records.
-
--   Severity and priority distribution analysis.
--   Identification of frequently affected components.
--   Analysis of recurring error and exception patterns.
--   Root cause and resolution pattern analysis.
--   Duplicate defect analysis.
--   Semantic clustering of similar bug reports.
--   Defect trend analysis over time.
--   Filtering by supported attributes such as component, severity,
-    priority, and date range.
-
-### Semantic Clustering
-
-The analytics service uses semantic representations of bug reports to
-group similar defects. The clustering implementation uses
-`MiniBatchKMeans` with sentence-transformer embeddings.
-
-The analytics module exposes aggregated defect information through the
-backend API for presentation in the frontend dashboard.
-
-------------------------------------------------------------------------
-
-## 🧠 Milestone 4.2: Knowledge Base Growth Mechanism
-
-The platform supports extending the historical defect knowledge base
-with eligible, confirmed resolved bugs.
-
-### Resolved Bug Ingestion Workflow
-
-``` text
-Submitted Bug
-      |
-      v
-Resolution Confirmation
-      |
-      v
-Required Field Validation
-      |
-      v
-Duplicate Similarity Check
-      |
-      v
-Embedding Generation
-      |
-      v
-ChromaDB Ingestion
-      |
-      v
-Synchronization Status
-      |
-      v
-Available for Future Retrieval
-```
-
-### Ingestion Requirements
-
--   A bug must be explicitly confirmed as resolved before ingestion.
--   Resolution, root cause, fix, and required bug information must be
-    provided.
--   Potential duplicate records are checked before insertion.
--   Embeddings and associated metadata are stored in the ChromaDB
-    collection.
--   Ingestion and vector synchronization status are maintained.
--   Failed synchronization can be retried through the supported API
-    operation.
--   Newly ingested records can be retrieved through subsequent semantic
-    searches.
-
-Optional diagnostic information, such as stack traces and logs, may
-provide additional context but is not a mandatory ingestion field.
-
-------------------------------------------------------------------------
-
-## 🧪 Milestone 4.3: End-to-End Testing and System Validation
-
-The platform's validation scope covers individual modules as well as the
-complete bug diagnosis workflow.
-
-### Functional Testing
-
--   Bug submission through text input.
--   Bug report file upload.
--   Input validation and error handling.
--   Triage and log analysis.
--   Root cause analysis.
--   Duplicate detection.
--   Remediation generation.
--   Historical defect retrieval.
--   Resolved bug ingestion and synchronization.
--   Defect analytics and filtering.
--   Agent orchestration and structured output validation.
-
-### Evaluation Areas
-
-  -----------------------------------------------------------------------
-  Evaluation Area                     Validation Objective
-  ----------------------------------- -----------------------------------
-  Triage                              Compare severity, priority, and
-                                      component predictions with
-                                      available reference labels.
-
-  Log Analysis                        Check extraction of exception
-                                      details, error messages, and
-                                      failure locations.
-
-  Root Cause Analysis                 Assess whether identified causes
-                                      are supported by available
-                                      evidence.
-
-  Duplicate Detection                 Evaluate similarity results using
-                                      suitable precision and recall
-                                      measurements.
-
-  Remediation                         Assess the relevance and
-                                      correctness of proposed fixes.
-
-  RAG Retrieval                       Evaluate the relevance of retrieved
-                                      historical defects and supporting
-                                      context.
-
-  Knowledge Base Growth               Verify ingestion, synchronization,
-                                      and retrieval of newly added
-                                      records.
-
-  Performance                         Measure API response time,
-                                      retrieval latency, and analysis
-                                      execution time.
-  -----------------------------------------------------------------------
-
-### Robustness and Failure Validation
-
--   Test different bug categories and available report formats.
--   Test different exception and stack trace formats.
--   Validate behaviour when logs or historical evidence are unavailable.
--   Verify structured output consistency.
--   Test handling of individual agent failures.
--   Record test results, limitations, and failure cases.
-
-Evaluation results should be reported from executed tests and measured
-evidence; unexecuted evaluation scenarios should not be represented as
-completed.
-
-------------------------------------------------------------------------
-
-## 📚 Milestone 4.4: Technical Documentation, Project Report and Final Demonstration
-
-### Technical Documentation
-
-The technical documentation covers:
-
--   Overall system architecture and module interactions.
--   Agent responsibilities, inputs, outputs, and execution flow.
--   Multi-agent orchestration and context sharing.
--   Historical dataset preprocessing.
--   Embedding generation and vector indexing.
--   RAG retrieval and context construction.
--   Semantic similarity and duplicate detection.
--   Resolved bug ingestion and knowledge base synchronization.
--   Analytics implementation.
--   API interfaces, data models, configuration, and setup instructions.
-
-### Final Project Report
-
-The final report should contain:
-
-1.  Abstract
-2.  Introduction and Problem Statement
-3.  Project Objectives
-4.  Literature and Technology Review
-5.  System Architecture
-6.  Methodology and Implementation
-7.  Multi-Agent Diagnosis Workflow
-8.  Historical Knowledge Base and RAG Pipeline
-9.  Defect Pattern Analytics
-10. Testing and Evaluation
-11. Results and Discussion
-12. Limitations
-13. Future Scope
-14. Conclusion
-15. References
-
-### Final Demonstration Requirements
-
-The final demonstration should use at least five distinct bug
-submissions and show:
-
--   Bug submission and processing.
--   Execution of the diagnosis workflow.
--   Triage and log analysis results.
--   Retrieved historical defects and similarity information.
--   Potential root cause findings.
--   Duplicate detection results.
--   Fix recommendations.
--   Consolidated structured diagnosis reports.
--   Ingestion of a confirmed resolved bug.
--   Retrieval of newly ingested knowledge.
--   Defect analytics and dashboard functionality.
-
-The demonstration should show how the major modules work together in the
-complete platform.
-
-------------------------------------------------------------------------
+This project is developed as an academic project. Add a separate `LICENSE` file if the repository is to be distributed under a specific open-source license.

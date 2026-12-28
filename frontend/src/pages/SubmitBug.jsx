@@ -1,11 +1,14 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { API_URL } from "../api"
 import { Card, Meter, PageHead, Tag } from "../components/ui"
+import { usePrefs } from "../prefs"
 
-const mask = (s) =>
-  s
-    .replace(/(password|passwd|secret|token|api[_-]?key)\s*[=:]\s*\S+/gi, "$1=***")
-    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "***@***")
+const mask = (s, secrets, emails) => {
+  let out = s
+  if (secrets) out = out.replace(/(password|passwd|secret|token|api[_-]?key)\s*[=:]\s*\S+/gi, "$1=***")
+  if (emails) out = out.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "***@***")
+  return out
+}
 
 export default function SubmitBug({ onAnalysisComplete }) {
   const [form, setForm] = useState({ title: "", description: "", stack_trace: "", logs: "", environment: "Production" })
@@ -13,6 +16,12 @@ export default function SubmitBug({ onAnalysisComplete }) {
   const [hide, setHide] = useState(true)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+  const { settings } = usePrefs()
+
+  useEffect(() => {
+    setForm((f) => ({ ...f, environment: settings.default_environment }))
+    setHide(settings.mask_secrets || settings.mask_emails)
+  }, [settings.default_environment, settings.mask_secrets, settings.mask_emails])
 
   const change = (e) => setForm({ ...form, [e.target.name]: e.target.value })
 
@@ -39,12 +48,12 @@ export default function SubmitBug({ onAnalysisComplete }) {
         body.append("file", file)
         res = await fetch(`${API_URL}/bugs/upload`, { method: "POST", body })
       } else {
-        const clean = hide ? Object.fromEntries(Object.entries(form).map(([k, v]) => [k, mask(v)])) : form
+        const clean = hide ? Object.fromEntries(Object.entries(form).map(([k, v]) => [k, mask(v, settings.mask_secrets, settings.mask_emails)])) : form
         res = await fetch(`${API_URL}/bugs/`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(clean) })
       }
       const data = await res.json()
       if (!res.ok) throw new Error(data.detail || "Failed to analyse the bug")
-      onAnalysisComplete(data, { title: form.title })
+      onAnalysisComplete(data, { title: form.title, description: form.description, stack_trace: form.stack_trace, logs: form.logs })
     } catch (err) {
       setError(err.message || "Something went wrong while analysing the bug.")
     } finally {
@@ -72,7 +81,7 @@ export default function SubmitBug({ onAnalysisComplete }) {
             <label>Error log<textarea className="in mono" name="logs" rows={4} value={form.logs} onChange={change} /></label>
             <label>Or upload a report or log file<input className="in" type="file" onChange={(e) => setFile(e.target.files[0] || null)} /></label>
             {file && <p>Uploaded files are analysed as they are. The text fields above are ignored.</p>}
-            <label className="line"><span>Hide passwords, keys and email addresses before sending</span>
+            <label className="line"><span>Hide sensitive data before sending (see Settings)</span>
               <input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} />
             </label>
           </Card>

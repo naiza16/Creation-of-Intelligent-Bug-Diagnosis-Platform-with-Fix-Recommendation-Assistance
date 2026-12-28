@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react"
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { API_URL } from "../api"
 import { Card, Line as Row, Meter, PageHead, Stat, Tag } from "../components/ui"
+import { usePrefs } from "../prefs"
 
 const normalize = (data) =>
   Array.isArray(data) ? data.map((i) => ({ name: i.name ?? i.month ?? "Unknown", count: Number(i.count ?? 0) })) : []
@@ -28,7 +29,9 @@ function Dist({ title, data, color }) {
 
 export default function Analytics() {
   const [data, setData] = useState(null)
-  const [months, setMonths] = useState(12)
+  const { settings } = usePrefs()
+  const [months, setMonths] = useState(settings.default_months)
+  useEffect(() => setMonths(settings.default_months), [settings.default_months])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
 

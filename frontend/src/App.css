@@ -68,6 +68,7 @@ summary { cursor: pointer; font-weight: 600; min-height: 32px; }
 .ring span { width: 64px; height: 64px; border-radius: 50%; background: #14284a; display: grid; place-items: center; font-weight: 600; color: #fff; }
 
 .dark-zone { background: #080b14; color: #e5e7eb; border-radius: 16px; overflow: hidden; }
+
 /* Fixes for Tailwind's reset */
 .main h1, .main h2 { font-weight: 600; }
 .card > .tag, .card > div > .tag:only-child { align-self: flex-start; }
@@ -85,3 +86,10 @@ pre.code.del { background: #4a1f26; color: #ffc9c9; }
 pre.code.add { background: #173f2d; color: #bff5d6; }
 .opt { text-align: left; font-weight: 600; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #e1e7ef; border-top: 5px solid #19a463; background: #fff; color: #142033; cursor: pointer; }
 .opt.on { background: #e1eaff; border-top-color: #2f6bff; }
+
+/* Settings and profile */
+.okbox { background: #d9f5e4; color: #11603a; border-radius: 10px; padding: 12px 16px; }
+.main small { color: #44546b; font-weight: 400; }
+/* Ask about this bug */
+.chat { border-top: 1px solid #e8edf3; padding-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+.chat-err { color: #a3200f; }

@@ -49,7 +49,6 @@ def get_bug_language(bug: BugSubmission) -> str:
             ],
         )
     )
-
     return detect_language(content)
 
 
@@ -63,7 +62,6 @@ def extract_environment(content: str) -> str:
         content,
         re.IGNORECASE | re.MULTILINE,
     )
-
     return match.group(1).strip() if match else "Unknown"
 
 
@@ -144,9 +142,7 @@ def build_analysis_response(
 def submit_bug(bug: BugSubmission):
 
     processed_bug = process_bug(bug)
-
     analysis_result = bug_orchestrator.analyze_bug(bug)
-
     detected_language = get_bug_language(bug)
 
     db_bug = save_bug_to_database(
@@ -195,7 +191,6 @@ async def upload_bug_report(file: UploadFile = File(...)):
 
     try:
         text = content.decode("utf-8")
-
     except UnicodeDecodeError:
         raise HTTPException(
             status_code=400,
@@ -224,7 +219,6 @@ async def upload_bug_report(file: UploadFile = File(...)):
     )
 
     analysis_result = bug_orchestrator.analyze_bug(bug)
-
     detected_language = detect_language(text)
 
     db_bug = save_bug_to_database(
@@ -292,14 +286,12 @@ def add_resolved_bug_to_knowledge_base(
             "knowledge_base_status": "PENDING_VECTOR_SYNC",
         }
 
-        # Save resolution in PostgreSQL first.
         analysis_result["resolution_tracking"] = resolution_data
         db_bug.analysis_result = analysis_result
 
         try:
             db.commit()
             db.refresh(db_bug)
-
         except Exception:
             db.rollback()
             raise HTTPException(
@@ -307,7 +299,6 @@ def add_resolved_bug_to_knowledge_base(
                 detail="Could not save resolution confirmation.",
             )
 
-        # Sync the confirmed bug with ChromaDB.
         try:
             result = ingest_resolved_bug(
                 bug=db_bug,
@@ -316,7 +307,6 @@ def add_resolved_bug_to_knowledge_base(
                 fix=fix,
                 confirmed_resolved=True,
             )
-
         except Exception as error:
             raise HTTPException(
                 status_code=503,
@@ -328,13 +318,12 @@ def add_resolved_bug_to_knowledge_base(
                 ),
             )
 
-        # Similar records require manual review.
-        if result.get("duplicate_detected"):
-            updated_result = dict(db_bug.analysis_result or {})
-            updated_tracking = dict(
-                updated_result.get("resolution_tracking", {})
-            )
+        updated_result = dict(db_bug.analysis_result or {})
+        updated_tracking = dict(
+            updated_result.get("resolution_tracking", {})
+        )
 
+        if result.get("duplicate_detected"):
             updated_tracking["knowledge_base_status"] = "DUPLICATE_REVIEW"
             updated_tracking["duplicate_bug_id"] = result["duplicate_bug_id"]
             updated_tracking["duplicate_distance"] = result["duplicate_distance"]
@@ -346,15 +335,11 @@ def add_resolved_bug_to_knowledge_base(
             try:
                 db.commit()
                 db.refresh(db_bug)
-
             except Exception:
                 db.rollback()
                 raise HTTPException(
                     status_code=503,
-                    detail=(
-                        "Duplicate was detected, but its review status "
-                        "could not be saved in PostgreSQL."
-                    ),
+                    detail="Could not save duplicate review status.",
                 )
 
             return {
@@ -368,13 +353,6 @@ def add_resolved_bug_to_knowledge_base(
                 "knowledge_base": result,
             }
 
-        # Mark the record as synced.
-        updated_result = dict(db_bug.analysis_result or {})
-
-        updated_tracking = dict(
-            updated_result.get("resolution_tracking", {})
-        )
-
         updated_tracking["knowledge_base_status"] = "SYNCED"
         updated_tracking["vector_id"] = result["bug_id"]
         updated_tracking["last_sync_error"] = None
@@ -385,7 +363,6 @@ def add_resolved_bug_to_knowledge_base(
         try:
             db.commit()
             db.refresh(db_bug)
-
         except Exception:
             db.rollback()
             raise HTTPException(
@@ -393,16 +370,13 @@ def add_resolved_bug_to_knowledge_base(
                 detail=(
                     "ChromaDB synchronization succeeded, "
                     "but PostgreSQL status update failed. "
-                    "The vector record may already exist. "
                     "Use the retry endpoint to reconcile the status."
                 ),
             )
 
         return {
             "status": "success",
-            "message": (
-                "Bug resolution saved and synchronized successfully."
-            ),
+            "message": "Bug resolution saved and synchronized successfully.",
             "bug_id": bug_id,
             "resolution_tracking": updated_tracking,
             "knowledge_base": result,
@@ -471,7 +445,6 @@ def retry_knowledge_base_sync(bug_id: int):
                 fix=tracking["fix"],
                 confirmed_resolved=True,
             )
-
         except Exception as error:
             tracking["knowledge_base_status"] = "PENDING_VECTOR_SYNC"
             tracking["last_sync_error"] = str(error)
@@ -504,23 +477,16 @@ def retry_knowledge_base_sync(bug_id: int):
             try:
                 db.commit()
                 db.refresh(db_bug)
-
             except Exception:
                 db.rollback()
                 raise HTTPException(
                     status_code=503,
-                    detail=(
-                        "Duplicate was detected, but its review status "
-                        "could not be saved in PostgreSQL."
-                    ),
+                    detail="Could not save duplicate review status.",
                 )
 
             return {
                 "status": "duplicate_review",
-                "message": (
-                    "A similar bug already exists. "
-                    "Manual review is required before ingestion."
-                ),
+                "message": "A similar bug already exists. Manual review required.",
                 "bug_id": bug_id,
                 "resolution_tracking": tracking,
                 "knowledge_base": result,
@@ -536,7 +502,6 @@ def retry_knowledge_base_sync(bug_id: int):
         try:
             db.commit()
             db.refresh(db_bug)
-
         except Exception:
             db.rollback()
             raise HTTPException(
@@ -646,10 +611,16 @@ def get_bug_history():
     finally:
         db.close()
 
+
+# ============================================================
+# KNOWLEDGE BASE SEARCH
+# ============================================================
+
 @router.get("/knowledge-base/search")
 def search_knowledge_base(
     q: str = Query(..., min_length=3, max_length=1000),
 ):
+
     query = q.strip()
 
     if len(query) < 3:
@@ -659,15 +630,15 @@ def search_knowledge_base(
         )
 
     try:
-        similar_bugs = bug_orchestrator.rag_service.retrieve_similar_bugs(
-            query=query
+        results = bug_orchestrator.rag_service.retrieve_similar_bugs(
+            query=query,
         )
 
         return {
             "status": "success",
             "query": query,
-            "count": len(similar_bugs),
-            "results": similar_bugs,
+            "count": len(results),
+            "results": results,
         }
 
     except Exception as error:
@@ -675,8 +646,10 @@ def search_knowledge_base(
             status_code=503,
             detail=f"Knowledge base search failed: {str(error)}",
         )
+
+
 # ============================================================
-# KNOWLEDGE BASE STATS
+# KNOWLEDGE BASE STATISTICS
 # ============================================================
 
 @router.get("/knowledge-base/stats")
@@ -685,6 +658,7 @@ def get_knowledge_base_stats():
     db: Session = SessionLocal()
 
     try:
+        # Historical dataset count
         historical_file = (
             Path(__file__).resolve().parents[2]
             / "data"
@@ -701,6 +675,7 @@ def get_knowledge_base_stats():
             if isinstance(historical_data, list):
                 historical_count = len(historical_data)
 
+        # PostgreSQL synchronization counts
         bugs = db.query(Bug).all()
 
         synced_count = 0
@@ -724,6 +699,7 @@ def get_knowledge_base_stats():
             elif status == "DUPLICATE_REVIEW":
                 duplicate_review_count += 1
 
+        # Existing persistent ChromaDB collection
         collection_count = get_chroma_collection().count()
 
         return {
@@ -733,6 +709,12 @@ def get_knowledge_base_stats():
             "pending_sync_count": pending_count,
             "duplicate_review_count": duplicate_review_count,
         }
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Knowledge base statistics failed: {str(error)}",
+        )
 
     finally:
         db.close()

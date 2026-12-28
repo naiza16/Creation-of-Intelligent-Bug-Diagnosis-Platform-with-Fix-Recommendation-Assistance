@@ -1,4 +1,5 @@
 import { NavLink } from "react-router-dom"
+import { initials, usePrefs } from "../prefs"
 import { LayoutDashboard, PlusCircle, FileText, History, Bot, Database, BarChart3, FlaskConical, Settings } from "lucide-react"
 
 const links = [
@@ -14,6 +15,7 @@ const links = [
 ]
 
 export default function Sidebar({ hasReport }) {
+  const { profile } = usePrefs()
   return (
     <aside className="side">
       <b className="brand">TraceFix</b>
@@ -27,8 +29,8 @@ export default function Sidebar({ hasReport }) {
         ))}
       </nav>
       <NavLink to="/profile" className={({ isActive }) => `me ${isActive ? "on" : ""}`}>
-        <span className="av2">FL</span>
-        <span>Your profile<br /><small>Account and preferences</small></span>
+        <span className="av2">{initials(profile.full_name)}</span>
+        <span>{profile.full_name || "Your profile"}<br /><small>{profile.full_name ? profile.role : "Add your details"}</small></span>
       </NavLink>
     </aside>
   )

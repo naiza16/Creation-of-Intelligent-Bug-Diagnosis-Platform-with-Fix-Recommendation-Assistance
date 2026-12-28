@@ -1,7 +1,7 @@
 import json
 import re
 import time
-from typing import Any
+from typing import Any, Callable
 
 from app.agents.log_analysis_agent import LogAnalysisAgent
 from app.agents.triage_agent import TriageAgent
@@ -9,6 +9,7 @@ from app.agents.duplicate_detection_agent import DuplicateDetectionAgent
 from app.agents.root_cause_agent import RootCauseAgent
 from app.ai.ollama_client import OllamaClient
 from app.schemas.bugs import BugSubmission
+from app.schemas.remediation import RemediationResult
 from app.services.rag_service import RAGService
 
 
@@ -33,7 +34,33 @@ class BugOrchestrator:
         self.ollama_client = OllamaClient()
         self.top_k = top_k
 
-    def analyze_bug(self, bug: BugSubmission) -> dict:
+    @staticmethod
+    def _notify_progress(
+        callback: Callable[[dict], None] | None,
+        result: dict,
+        stage: str,
+        status: str = "completed",
+    ) -> None:
+        """Publish a safe snapshot after a stage without interrupting analysis."""
+        if callback is None:
+            return
+        try:
+            snapshot = {
+                **result,
+                "analysis_status": "processing",
+                "current_stage": stage,
+                "stage_status": status,
+            }
+            callback(snapshot)
+        except Exception as exc:
+            # Progress persistence must never stop the diagnosis itself.
+            print(f"Progress update failed for {stage}: {exc}")
+
+    def analyze_bug(
+        self,
+        bug: BugSubmission,
+        progress_callback: Callable[[dict], None] | None = None,
+    ) -> dict:
         analysis_start = time.perf_counter()
         timings: dict[str, float] = {}
         errors: list[dict[str, str]] = []
@@ -76,6 +103,8 @@ class BugOrchestrator:
         finally:
             timings["triage"] = self._elapsed(started)
 
+        self._notify_progress(progress_callback, result, "triage")
+
         # 2. Log analysis: exception, message, source location and method.
         started = time.perf_counter()
         try:
@@ -85,6 +114,8 @@ class BugOrchestrator:
             self._record_error(errors, "log_analysis", exc)
         finally:
             timings["log_analysis"] = self._elapsed(started)
+
+        self._notify_progress(progress_callback, result, "log_analysis")
 
         # 3. Historical retrieval. Retrieval failure must not stop diagnosis.
         retrieval_query = self.build_retrieval_query(
@@ -107,6 +138,8 @@ class BugOrchestrator:
         finally:
             timings["historical_retrieval"] = self._elapsed(started)
 
+        self._notify_progress(progress_callback, result, "historical_retrieval")
+
         # 4. Duplicate detection receives the retrieved historical candidates.
         started = time.perf_counter()
         try:
@@ -120,6 +153,8 @@ class BugOrchestrator:
             self._record_error(errors, "duplicate_detection", exc)
         finally:
             timings["duplicate_detection"] = self._elapsed(started)
+
+        self._notify_progress(progress_callback, result, "duplicate_detection")
 
         # 5. Root-cause analysis receives current evidence and historical bugs.
         started = time.perf_counter()
@@ -135,6 +170,8 @@ class BugOrchestrator:
             self._record_error(errors, "root_cause", exc)
         finally:
             timings["root_cause"] = self._elapsed(started)
+
+        self._notify_progress(progress_callback, result, "root_cause")
 
         # 6a. Build historical context separately so a context-formatting
         # failure does not prevent the LLM from using the current bug evidence.
@@ -169,41 +206,41 @@ class BugOrchestrator:
                 combined["remediation"], warnings
             )
             remediation_data = self._normalize_remediation(remediation_data)
-
-            # Keep schema validation strict. In particular, do not silently
-            # clamp invalid confidence values such as 1.5 into the valid range.
             try:
-                result["remediation"] = self._validate_remediation_payload(
+                remediation_result = RemediationResult.model_validate(
                     remediation_data
                 )
-            except (TypeError, ValueError) as validation_exc:
-                result["remediation"] = None
+                remediation_output = remediation_result.model_dump()
+            except Exception as validation_exc:
                 warnings.append(
-                    "Remediation output failed schema validation: "
-                    f"{str(validation_exc)}"
+                    "Remediation schema validation fallback applied: "
+                    f"{type(validation_exc).__name__}."
                 )
-
+                remediation_output = remediation_data
             diagnosis = self._sanitize_sensitive_logging(
                 self._as_safe_text(combined.get("ai_diagnosis"))
             )
             diagnosis = self._enforce_triage_classification(
                 diagnosis, result["triage"], detected_language
             )
+
+            result["remediation"] = remediation_output
             result["ai_diagnosis"] = {
                 "model": getattr(self.ollama_client, "model", "unknown"),
                 "response": diagnosis,
             }
         except Exception as exc:
-            # Keep agent-stage errors distinct from LLM formatting/response
-            # problems. The latter are exposed as quality warnings.
-            warnings.append(
-                "Combined diagnosis generation/processing failed: "
-                f"{type(exc).__name__}: {str(exc)}"
+            import traceback
+            traceback.print_exc()
+            self._record_error(
+                errors, "combined_remediation_ai_diagnosis", exc
             )
         finally:
             timings["combined_remediation_ai_diagnosis"] = self._elapsed(
                 started
             )
+
+        self._notify_progress(progress_callback, result, "remediation")
 
         # 7. Total time includes all orchestration stages and optional repair.
         timings["total"] = self._elapsed(analysis_start)
@@ -213,6 +250,9 @@ class BugOrchestrator:
         for stage, duration in timings.items():
             print(f"{stage}: {duration} seconds")
         print("==========================================\n")
+        result["analysis_status"] = "completed"
+        result["current_stage"] = "completed"
+        self._notify_progress(progress_callback, result, "completed")
         return result
 
     @staticmethod
@@ -401,7 +441,7 @@ Logs: {getattr(bug, 'logs', None) or 'Not provided'}
 Environment: {getattr(bug, 'environment', None) or 'Not provided'}
 
 TRIAGE RESULT:
-{json.dumps(triage or {{}}, ensure_ascii=False)}
+{json.dumps(triage or {}, ensure_ascii=False)}
 
 LOG ANALYSIS RESULT:
 {json.dumps(log_analysis or {{}}, ensure_ascii=False)}
@@ -546,12 +586,13 @@ Return JSON only. No Markdown fences and no text outside the JSON object.
                 value = [value]
             return [cls._as_safe_text(item) for item in value if item is not None]
 
-        confidence = remediation.get("confidence", 0.0)
-        if isinstance(confidence, bool) or not isinstance(
-            confidence, (int, float)
-        ):
-            raise TypeError("confidence must be a number")
-        # Do not clamp: schema validation must reject out-of-range values.
+        try:
+            confidence = float(remediation.get("confidence", 0.0))
+        except (TypeError, ValueError):
+            confidence = 0.0
+        if not 0.0 <= confidence <= 1.0:
+            raise ValueError("Remediation confidence must be between 0.0 and 1.0.")
+
         return {
             "recommended_fix": text_field(
                 "recommended_fix",
@@ -565,48 +606,6 @@ Return JSON only. No Markdown fences and no text outside the JSON object.
                 "reasoning",
                 "The available report does not establish a definitive root cause; further investigation is required.",
             ),
-        }
-
-    @staticmethod
-    def _validate_remediation_payload(data: dict) -> dict:
-        """Validate the public remediation contract without fragile set checks."""
-        if not isinstance(data, dict):
-            raise TypeError("remediation must be an object")
-
-        required_text = ("recommended_fix", "reasoning")
-        required_lists = (
-            "alternative_fixes",
-            "investigation_steps",
-            "supporting_evidence",
-        )
-
-        for field in required_text:
-            value = data.get(field)
-            if not isinstance(value, str) or not value.strip():
-                raise ValueError(f"{field} must be a non-empty string")
-
-        for field in required_lists:
-            value = data.get(field)
-            if not isinstance(value, list):
-                raise TypeError(f"{field} must be a list")
-            if any(not isinstance(item, str) for item in value):
-                raise TypeError(f"{field} must contain only strings")
-
-        confidence = data.get("confidence")
-        if isinstance(confidence, bool) or not isinstance(
-            confidence, (int, float)
-        ):
-            raise TypeError("confidence must be a number")
-        if not 0.0 <= float(confidence) <= 1.0:
-            raise ValueError("confidence must be between 0.0 and 1.0")
-
-        return {
-            "recommended_fix": data["recommended_fix"].strip(),
-            "alternative_fixes": [item.strip() for item in data["alternative_fixes"]],
-            "investigation_steps": [item.strip() for item in data["investigation_steps"]],
-            "confidence": float(confidence),
-            "supporting_evidence": [item.strip() for item in data["supporting_evidence"]],
-            "reasoning": data["reasoning"].strip(),
         }
 
     @classmethod

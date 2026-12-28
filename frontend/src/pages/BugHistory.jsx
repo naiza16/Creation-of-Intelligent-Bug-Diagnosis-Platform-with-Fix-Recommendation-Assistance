@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { API_URL } from "../api"
 import { Card, PageHead, Tag, sevKind } from "../components/ui"
 
@@ -6,7 +7,8 @@ export default function BugHistory({ onOpen }) {
   const [bugs, setBugs] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
-  const [q, setQ] = useState("")
+  const [params] = useSearchParams()
+  const [q, setQ] = useState(params.get("q") || "")
   const [sev, setSev] = useState("All")
 
   useEffect(() => {
