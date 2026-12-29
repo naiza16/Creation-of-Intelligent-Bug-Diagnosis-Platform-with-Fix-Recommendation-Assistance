@@ -130,3 +130,74 @@ Use distinct inputs and preserve the actual returned results. Do not copy expect
 ## 12. Conclusion
 
 The repository implements an end-to-end bug-analysis workflow combining structured submission, deterministic triage and log analysis, historical semantic retrieval, duplicate screening, root-cause hypothesis generation and local-LLM remediation/diagnosis. The M4.4 package documents that implementation and defines a repeatable demonstration. Final claims about pass counts, measured accuracy, runtime and five completed demonstrations must be backed by current dated evidence.
+
+
+## 13. Final project results and evidence
+
+The final project summary dated 29 December 2026 records the following completed implementation and evaluation outcomes.
+
+### 13.1 Historical defect corpus
+
+The final curated corpus contains **22,735 resolved defects** from Mozilla, Eclipse and Apache-related projects. Apache defect examples were derived from fixing commits in Spark, Kafka and Pulsar. The evaluation split withheld Mozilla/Eclipse defects filed from 1 July 2010 onward and the newest tenth of Apache defects from the knowledge-base/training data, reserving them for testing.
+
+A separate earlier processing run in the project history reported **394,878 processed bug records** in `data/processed/bugs.json`. This count refers to the broader historical processing output and is not the same as the final curated 22,735-defect corpus used in the reported evaluation. The two counts should not be added together or described as the same collection.
+
+### 13.2 Agent benchmark results
+
+| Evaluation | Test population | Result |
+|---|---:|---|
+| Severity classification | 3,000 later reports | 67% exact; 92% within one severity level |
+| Urgency classification | 124 later reports | 81% correct |
+| Component classification | 2,797 later reports | 63% top-1; 83% top-3 |
+| Log parsing | 87 readable traces | All evaluated error types and failure points correct |
+| Root-cause kind | 264 later defects | 60% matched the kind of the real fix |
+| Root-cause file localization | 500 later defects | 38% included a file changed by the fix; 58% when a trace was available |
+| Duplicate retrieval | 1,000 known duplicates | 51% found in the top five |
+| Fix precedent retrieval | 500 later defects | 73% received a real historical precedent |
+
+Severity and urgency remain areas requiring cautious interpretation. Public issue trackers can contain inconsistent labels, and the triage baseline tends to over-predict severity; it found 79% of critical cases in the reported evaluation. Severity should therefore be treated as an initial recommendation, not a replacement for engineering review.
+
+The remediation result indicates that a historical precedent was available; it is not a developer quality/acceptance score. The final report identifies developer rating of recommendations as follow-up work.
+
+### 13.3 Automated and browser testing
+
+The final summary records **96 automated checks passing**:
+- **85** unit, agent and interface checks.
+- **11** real-browser checks.
+
+The reported test coverage includes agent failure and slow-agent handling, restart during an analysis, malicious input and 40 simultaneous submissions. These are recorded project results; retain the corresponding test logs and browser evidence with the release package.
+
+### 13.4 Performance
+
+Performance was measured with corpus sizes of 1,000, 5,000, 10,000 and 22,735 defects. The final summary reports a typical analysis time of approximately **0.1 seconds** on a two-core CPU-only computer. This is a reported benchmark observation, not a universal service-level guarantee. LLM generation latency and local hardware/runtime conditions can affect end-to-end response time.
+
+### 13.5 Defect tracker status
+
+The defect tracker recorded **27 defects**, of which **24 were closed and 3 remained open** at the time of the final summary. The platform's four milestone implementation is considered delivered, while these three tracked issues and the follow-up evaluation activities remain transparently recorded.
+
+### 13.6 Demonstration outcomes
+
+The final summary records six demonstration submissions:
+
+| Demonstration | Recorded finding |
+|---|---|
+| Java checkout failure after a release | Critical; missing null check in `DiscountService.java`, line 88 |
+| Python nightly report failure | High; database connections not released in `queries.py`, line 112 |
+| Logs-only cache service failure | Medium; remote service failure / connection refused |
+| Description-only Eclipse debugger issue | Medium; missing null check; `JavaDebugHover.java` identified as the first file to inspect |
+| C++ media player crash | Critical; use-after-free in `seek_task.cc`, line 74 |
+| Second report of the same crash, worded differently | Recognized as a duplicate at a reported 95% score and returned the historical fix |
+
+The sixth result is the application's reported duplicate score. It should not be described as a statistically calibrated probability unless calibration evidence exists.
+
+### 13.7 Limitations and follow-up
+
+- The platform does not inspect the full source repository or write/apply patches; it recommends changes and locations to investigate.
+- Historical examples are drawn from desktop, browser and data software; they are analogies when applied to unrelated web/mobile systems.
+- The final summary describes English-language bug-report handling as the supported product scope.
+- The application runs as a single server with shared access rather than separate user accounts.
+- A real external language-model provider run and developer ratings of fix recommendations remain follow-up items in the final project summary.
+
+## 14. Completion statement
+
+Milestones 1–4 are reported as implemented and tested. M4.4 documents the completed implementation, its benchmark results, limitations and demonstration evidence. The three open tracker items and the two follow-up evaluation activities are not hidden or reclassified as completed; they are recorded as post-delivery work.
