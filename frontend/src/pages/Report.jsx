@@ -45,25 +45,31 @@ export default function Report({ data: selected }) {
 
   useEffect(() => {
     if (selected) return
+    const controller = new AbortController()
     setLoading(true)
 
-    fetch(`${API_URL}/bugs/history`)
-      .then((r) => r.json())
-      .then((d) => {
-        const bug = [...(d.bugs || [])]
-          .filter((b) => b.analysis_result)
-          .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0]
-
-        if (bug) {
-          setLatest({
-            ...bug,
-            ...bug.analysis_result,
-            id: bug.id,
-          })
-        }
+    fetch(`${API_URL}/bugs/history/summary?limit=1&offset=0`, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("Could not load recent reports.")
+        return response.json()
       })
-      .catch(() => {})
-      .finally(() => setLoading(false))
+      .then(async (summary) => {
+        const latestBug = summary.bugs?.[0]
+        if (!latestBug) return
+        const response = await fetch(`${API_URL}/bugs/${latestBug.id}`, { signal: controller.signal })
+        if (!response.ok) throw new Error("Could not load the latest diagnosis.")
+        const detail = await response.json()
+        const result = detail.analysis_result || {}
+        setLatest({ ...detail, ...result, id: detail.id, bug_id: detail.id, analysis_result: result })
+      })
+      .catch((error) => {
+        if (error.name !== "AbortError") console.error("Report load failed:", error)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+
+    return () => controller.abort()
   }, [selected])
 
   const data = selected || latest
@@ -125,7 +131,7 @@ export default function Report({ data: selected }) {
     remediation: fix,
   } = data
 
-  const processing = data.analysis_status === "processing"
+  const processing = data.analysis_status === "processing" || data.analysis_status === "loading"
   const failed = data.analysis_status === "failed"
 
   const before = gen?.code_before ?? fix?.code_before

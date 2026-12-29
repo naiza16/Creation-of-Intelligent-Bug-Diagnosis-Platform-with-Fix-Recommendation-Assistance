@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.bugs import router as bugs_router
 from app.api.analytics import router as analytics_router
 from app.api.knowledge_base import router as knowledge_base_router
+from app.api.async_bugs import router as async_bugs_router
 
 
 app = FastAPI(
@@ -42,3 +43,4 @@ def health_check():
 app.include_router(bugs_router)
 app.include_router(analytics_router)
 app.include_router(knowledge_base_router)
+app.include_router(async_bugs_router)

@@ -93,3 +93,41 @@ pre.code.add { background: #173f2d; color: #bff5d6; }
 /* Ask about this bug */
 .chat { border-top: 1px solid #e8edf3; padding-top: 10px; display: flex; flex-direction: column; gap: 4px; }
 .chat-err { color: #a3200f; }
+
+/* BugSense reference UI refinements */
+.brand { letter-spacing: .02em; }
+.main { gap: 22px; }
+.srch { width: min(100%, 520px); }
+.srch .in { min-height: 40px; border-color: #d6deea; background: #fff; }
+.dashboard-stats { gap: 14px; }
+.dashboard-grid { align-items: stretch; }
+.dashboard-bug { padding: 13px 0; }
+.bug-title-wrap { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.bug-title-wrap small, .muted { color: #6b7a90; font-size: 12px; }
+.compact { gap: 7px; align-items: center; }
+.card-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.life-row { display: flex; flex-direction: column; gap: 7px; }
+.life-label { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.life-row .track { height: 8px; overflow: hidden; }
+.life-row .bar { height: 8px; transition: width .25s ease; }
+.pagination { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid #e8edf3; }
+.filters { align-items: end; }
+.history-row { padding: 14px 0; }
+button, a, input, select, textarea { transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
+.in:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #93b4ff; outline-offset: 2px; }
+.btn { min-height: 40px; border-radius: 9px; }
+.card { border-radius: 13px; }
+@media (max-width: 900px) {
+  .side { position: relative; width: 100%; max-width: none; height: auto; flex-basis: 100%; padding: 14px; }
+  .side nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+  .brand { padding-bottom: 10px; }
+  .me { margin-top: 10px; }
+  .main { padding: 20px; }
+}
+@media (max-width: 560px) {
+  .main { padding: 14px; }
+  .main h1 { font-size: 23px; }
+  .card { padding: 15px; }
+  .page-head { align-items: flex-start; }
+  .history-row > .row { width: 100%; }
+}

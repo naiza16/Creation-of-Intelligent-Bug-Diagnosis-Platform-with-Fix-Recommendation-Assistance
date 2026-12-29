@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from functools import lru_cache
 
-from fastapi import APIRouter, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Query, UploadFile
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -765,5 +765,109 @@ def get_knowledge_base_stats():
             detail=f"Knowledge base statistics failed: {str(error)}",
         )
 
+    finally:
+        db.close()
+
+
+# ============================================================
+# ASYNCHRONOUS BUG ANALYSIS
+# The API returns the persisted bug ID immediately. The existing
+# orchestrator runs in a FastAPI background task so the browser
+# does not have to hold the submission request open.
+# ============================================================
+
+def _run_background_analysis(bug_id: int, bug: BugSubmission, detected_language: str):
+    db: Session = SessionLocal()
+    try:
+        analysis_result = bug_orchestrator.analyze_bug(bug)
+        db_bug = db.query(Bug).filter(Bug.id == bug_id).first()
+        if db_bug is None:
+            return
+        db_bug.severity = (analysis_result.get("triage") or {}).get("severity")
+        db_bug.priority = (analysis_result.get("triage") or {}).get("priority")
+        db_bug.component = (analysis_result.get("triage") or {}).get("component")
+        db_bug.detected_language = detected_language
+        db_bug.analysis_result = {
+            **analysis_result,
+            "analysis_status": "completed",
+        }
+        db.commit()
+    except Exception as error:
+        db.rollback()
+        db_bug = db.query(Bug).filter(Bug.id == bug_id).first()
+        if db_bug is not None:
+            db_bug.analysis_result = {
+                "analysis_status": "failed",
+                "analysis_error": str(error),
+                "errors": [{"stage": "orchestrator", "error": str(error)}],
+            }
+            db.commit()
+    finally:
+        db.close()
+
+
+@router.post("/async", status_code=202)
+def submit_bug_async(bug: BugSubmission, background_tasks: BackgroundTasks):
+    detected_language = get_bug_language(bug)
+    db: Session = SessionLocal()
+    try:
+        db_bug = Bug(
+            title=bug.title.strip(),
+            description=bug.description.strip(),
+            stack_trace=bug.stack_trace,
+            logs=bug.logs,
+            environment=bug.environment,
+            detected_language=detected_language,
+            analysis_result={"analysis_status": "processing"},
+        )
+        db.add(db_bug)
+        db.commit()
+        db.refresh(db_bug)
+        bug_id = db_bug.id
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+    background_tasks.add_task(
+        _run_background_analysis,
+        bug_id,
+        bug,
+        detected_language,
+    )
+    return {
+        "status": "accepted",
+        "message": "Bug saved. Diagnosis is running in the background.",
+        "bug_id": bug_id,
+        "id": bug_id,
+        "title": bug.title,
+        "description": bug.description,
+        "stack_trace": bug.stack_trace,
+        "logs": bug.logs,
+        "environment": bug.environment,
+        "analysis_status": "processing",
+        "analysis_result": {"analysis_status": "processing"},
+    }
+
+
+@router.get("/{bug_id}/status")
+def get_bug_analysis_status(bug_id: int):
+    db: Session = SessionLocal()
+    try:
+        bug = db.query(Bug).filter(Bug.id == bug_id).first()
+        if bug is None:
+            raise HTTPException(status_code=404, detail="Bug not found.")
+        result = dict(bug.analysis_result or {})
+        status = result.get("analysis_status")
+        if not status:
+            status = "completed" if result.get("triage") or result.get("remediation") else "processing"
+        return {
+            "bug_id": bug.id,
+            "analysis_status": status,
+            "current_stage": result.get("current_stage"),
+            "analysis_error": result.get("analysis_error"),
+            "analysis_result": result,
+        }
     finally:
         db.close()

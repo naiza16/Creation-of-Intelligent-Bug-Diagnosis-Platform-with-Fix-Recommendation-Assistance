@@ -13,7 +13,7 @@ import Analytics from "./pages/Analytics"
 import Testing from "./pages/Testing"
 import Settings from "./pages/Settings"
 import Profile from "./pages/Profile"
-import { API_URL } from "./api"
+import { API_URL, apiRequest } from "./api"
 import { usePrefs } from "./prefs"
 
 export default function App() {
@@ -115,19 +115,37 @@ export default function App() {
     navigate("/report")
   }
 
-  const openBug = (bug) => {
-    const result = bug.analysis_result || {}
+  const openBug = async (bug) => {
+    const bugId = bug.id ?? bug.bug_id
+    if (!bugId) return
 
+    // Render the lightweight row immediately, then fetch the full diagnosis.
     setCurrent({
       ...bug,
-      ...result,
-      id: bug.id,
-      bug_id: bug.id,
-      analysis_result: result,
-      analysis_status: result.analysis_status || bug.analysis_status || "completed",
+      id: bugId,
+      bug_id: bugId,
+      analysis_status: bug.analysis_status || "loading",
     })
-
     navigate("/report")
+
+    try {
+      const detail = await apiRequest(`/bugs/${bugId}`)
+      const result = detail.analysis_result || {}
+      setCurrent({
+        ...detail,
+        ...result,
+        id: bugId,
+        bug_id: bugId,
+        analysis_result: result,
+        analysis_status: result.analysis_status || detail.analysis_status || "completed",
+      })
+    } catch (error) {
+      setCurrent((previous) => ({
+        ...previous,
+        analysis_status: "failed",
+        analysis_error: error.message || "Could not load this bug report.",
+      }))
+    }
   }
 
   return (

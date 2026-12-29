@@ -221,14 +221,14 @@ export default function SubmitBug({ onAnalysisComplete }) {
       environment: settings.default_environment || "Production",
     }
     try {
-      const res = await fetch(`${API_URL}/bugs/`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      const res = await fetch(`${API_URL}/bugs/async`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       const data = await res.json()
       if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Please check the title and description.")
       try {
         localStorage.removeItem(DRAFT)
         localStorage.setItem(DURATION, String(Math.max(1, Math.round((Date.now() - started) / 1000))))
       } catch { /* ignore */ }
-      onAnalysisComplete(data, { title: body.title, description: body.description, stack_trace: body.stack_trace, logs: body.logs })
+      onAnalysisComplete(data, { title: body.title, description: body.description, stack_trace: body.stack_trace, logs: body.logs, analysis_status: "processing" })
     } catch (err) {
       setError(err.message || "Something went wrong while analysing the bug.")
     } finally {
