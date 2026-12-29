@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react"
-import { API_URL } from "./api"
 
 export const DEFAULT_SETTINGS = {
   duplicate_threshold: 85,
@@ -29,46 +28,62 @@ export const DEFAULT_PROFILE = {
   start_page: "/",
 }
 
+const SETTINGS_KEY = "bugsense-settings-v1"
+const PROFILE_KEY = "bugsense-profile-v1"
 const PrefsContext = createContext(null)
 
-async function request(path, options = {}) {
-  const res = await fetch(`${API_URL}${path}`, { headers: { "Content-Type": "application/json" }, ...options })
-  const body = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Could not save. Check the values and try again.")
-  return body
+function readStored(key, fallback) {
+  try {
+    const value = localStorage.getItem(key)
+    return value ? { ...fallback, ...JSON.parse(value) } : fallback
+  } catch {
+    return fallback
+  }
+}
+
+function writeStored(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch (error) {
+    throw new Error("Browser storage is unavailable. Check your browser privacy settings.")
+  }
 }
 
 export function PrefsProvider({ children }) {
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS)
-  const [profile, setProfile] = useState(DEFAULT_PROFILE)
-  const [status, setStatus] = useState("loading")
+  const [settings, setSettings] = useState(() => readStored(SETTINGS_KEY, DEFAULT_SETTINGS))
+  const [profile, setProfile] = useState(() => readStored(PROFILE_KEY, DEFAULT_PROFILE))
+  const [status, setStatus] = useState("ready")
 
   const load = useCallback(async () => {
-    try {
-      const [s, p] = await Promise.all([request("/settings"), request("/profile")])
-      setSettings({ ...DEFAULT_SETTINGS, ...s })
-      setProfile({ ...DEFAULT_PROFILE, ...p })
-      setStatus("ready")
-    } catch {
-      setStatus("offline")
-    }
+    setStatus("loading")
+    setSettings(readStored(SETTINGS_KEY, DEFAULT_SETTINGS))
+    setProfile(readStored(PROFILE_KEY, DEFAULT_PROFILE))
+    setStatus("ready")
   }, [])
-  useEffect(() => { load() }, [load])
+
+  useEffect(() => {
+    setSettings(readStored(SETTINGS_KEY, DEFAULT_SETTINGS))
+    setProfile(readStored(PROFILE_KEY, DEFAULT_PROFILE))
+  }, [])
 
   const saveSettings = async (values) => {
-    const s = await request("/settings", { method: "PUT", body: JSON.stringify(values) })
-    setSettings(s)
-    return s
+    const next = { ...DEFAULT_SETTINGS, ...values }
+    writeStored(SETTINGS_KEY, next)
+    setSettings(next)
+    return next
   }
+
   const resetSettings = async () => {
-    const s = await request("/settings/reset", { method: "POST" })
-    setSettings(s)
-    return s
+    writeStored(SETTINGS_KEY, DEFAULT_SETTINGS)
+    setSettings(DEFAULT_SETTINGS)
+    return DEFAULT_SETTINGS
   }
+
   const saveProfile = async (values) => {
-    const p = await request("/profile", { method: "PUT", body: JSON.stringify(values) })
-    setProfile(p)
-    return p
+    const next = { ...DEFAULT_PROFILE, ...values }
+    writeStored(PROFILE_KEY, next)
+    setProfile(next)
+    return next
   }
 
   return (
@@ -78,7 +93,11 @@ export function PrefsProvider({ children }) {
   )
 }
 
-export const usePrefs = () => useContext(PrefsContext)
+export const usePrefs = () => {
+  const value = useContext(PrefsContext)
+  if (!value) throw new Error("usePrefs must be used inside PrefsProvider")
+  return value
+}
 
 export const initials = (name = "") =>
-  name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?"
+  name.trim().split(/\\s+/).filter(Boolean).slice(0, 2).map((word) => word[0].toUpperCase()).join("") || "?"
