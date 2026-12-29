@@ -1,61 +1,96 @@
-import { useEffect, useState } from "react"
-import { useSearchParams } from "react-router-dom"
-import { API_URL } from "../api"
+import { useCallback, useEffect, useMemo, useState } from "react"
+import { API_URL, apiRequest } from "../api"
 import { Card, PageHead, Tag, sevKind } from "../components/ui"
+
+const PAGE_SIZE = 20
 
 export default function BugHistory({ onOpen }) {
   const [bugs, setBugs] = useState([])
+  const [total, setTotal] = useState(0)
+  const [offset, setOffset] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
-  const [params] = useSearchParams()
-  const [q, setQ] = useState(params.get("q") || "")
+  const [q, setQ] = useState("")
   const [sev, setSev] = useState("All")
+  const [status, setStatus] = useState("All")
 
-  useEffect(() => {
-    fetch(`${API_URL}/bugs/history`)
-      .then(async (r) => {
-        const d = await r.json()
-        if (!r.ok) throw new Error(d.detail || "Failed to fetch bug history")
-        setBugs(d.bugs || [])
-      })
-      .catch((e) => setError(e.message || "Failed to load bug history"))
-      .finally(() => setLoading(false))
-  }, [])
+  const load = useCallback(async (nextOffset = offset) => {
+    setLoading(true)
+    setError("")
+    try {
+      const data = await apiRequest(`/bugs/history/summary?limit=${PAGE_SIZE}&offset=${nextOffset}`)
+      setBugs(data.bugs || [])
+      setTotal(data.total || 0)
+      setOffset(nextOffset)
+    } catch (err) {
+      setError(err.message || "Failed to load bug history.")
+    } finally {
+      setLoading(false)
+    }
+  }, [offset])
 
-  const shown = bugs.filter(
-    (b) =>
-      (sev === "All" || b.severity === sev) &&
-      `${b.title} ${b.component} ${b.description}`.toLowerCase().includes(q.toLowerCase())
-  )
+  useEffect(() => { load(0) }, []) // initial page only
+
+  const shown = useMemo(() => bugs.filter((bug) => {
+    const matchesText = `${bug.title} ${bug.component || ""} ${bug.description || ""}`.toLowerCase().includes(q.toLowerCase())
+    const matchesSeverity = sev === "All" || bug.severity === sev
+    const matchesStatus = status === "All" || bug.analysis_status === status.toLowerCase()
+    return matchesText && matchesSeverity && matchesStatus
+  }), [bugs, q, sev, status])
+
+  const start = total === 0 ? 0 : offset + 1
+  const end = Math.min(offset + PAGE_SIZE, total)
 
   return (
     <>
-      <PageHead title="History" sub="Every bug you have submitted, with its diagnosis." />
-      <div className="row">
-        <label className="grow1">Search<input className="in" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Title, component or description" /></label>
+      <PageHead title="History" sub="Every bug submitted to the platform, with its diagnosis.">
+        <button className="btn alt" onClick={() => load(offset)} disabled={loading}>{loading ? "Loading…" : "Refresh"}</button>
+        <a className="btn" href={`${API_URL}/bugs/history`} target="_blank" rel="noreferrer">Open JSON</a>
+      </PageHead>
+
+      <div className="row filters">
+        <label className="grow2">Search<input className="in" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Title, component or description" /></label>
         <label className="grow1">Severity
           <select className="in" value={sev} onChange={(e) => setSev(e.target.value)}>
-            {["All", "Critical", "High", "Medium", "Low"].map((s) => <option key={s}>{s}</option>)}
+            {["All", "Critical", "High", "Medium", "Low"].map((value) => <option key={value}>{value}</option>)}
+          </select>
+        </label>
+        <label className="grow1">Analysis status
+          <select className="in" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="All">All</option>
+            <option value="processing">Processing</option>
+            <option value="completed">Completed</option>
+            <option value="failed">Failed</option>
           </select>
         </label>
       </div>
-      {error && <div className="error">{error}</div>}
-      <Card title={`Past bugs (${shown.length})`}>
-        {loading && <p>Loading…</p>}
-        {!loading && !error && shown.length === 0 && <p>No bugs found.</p>}
-        {shown.map((b) => (
-          <div className="line" key={b.id}>
-            <span>
-              <b>#{b.id}</b> {b.title}<br />
-              <small>{b.component || "Unknown"} · {b.environment || "Unknown"} · {b.created_at && new Date(b.created_at).toLocaleString()}</small>
+
+      {error && <div className="error" role="alert">{error}<button className="btn alt" onClick={() => load(offset)}>Retry</button></div>}
+
+      <Card title={`Past bugs (${total.toLocaleString()})`}>
+        {loading && <p>Loading reports…</p>}
+        {!loading && shown.length === 0 && <p>No bug reports match these filters on this page.</p>}
+        {shown.map((bug) => (
+          <div className="line history-row" key={bug.id}>
+            <span className="bug-title-wrap">
+              <b>#{bug.id} · {bug.title}</b>
+              <small>{bug.component || "Unknown component"} · {bug.environment || "Unknown environment"} · {bug.created_at ? new Date(bug.created_at).toLocaleString() : "Date unavailable"}</small>
             </span>
-            <span className="row">
-              {b.severity && <Tag kind={sevKind(b.severity)}>{b.severity}</Tag>}
-              {b.priority && <Tag>{b.priority}</Tag>}
-              <button className="btn alt" disabled={!b.analysis_result} onClick={() => onOpen(b)}>Open report</button>
+            <span className="row compact">
+              {bug.severity && <Tag kind={sevKind(bug.severity)}>{bug.severity}</Tag>}
+              {bug.priority && <Tag>{bug.priority}</Tag>}
+              <Tag kind={bug.analysis_status === "completed" ? "ok" : bug.analysis_status === "failed" ? "hi" : "ai"}>{bug.analysis_status || "Pending"}</Tag>
+              <button className="btn alt" onClick={() => onOpen(bug)}>Open report</button>
             </span>
           </div>
         ))}
+        <div className="pagination">
+          <span className="muted">Showing {start}–{end} of {total}</span>
+          <div className="row compact">
+            <button className="btn alt" disabled={loading || offset === 0} onClick={() => load(Math.max(0, offset - PAGE_SIZE))}>Previous</button>
+            <button className="btn alt" disabled={loading || offset + PAGE_SIZE >= total} onClick={() => load(offset + PAGE_SIZE)}>Next</button>
+          </div>
+        </div>
       </Card>
     </>
   )
