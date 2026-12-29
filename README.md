@@ -884,6 +884,15 @@ GitHub: [@naiza16](https://github.com/naiza16)
 
 **Repository:** [Intelligent Bug Diagnosis Platform with Fix Recommendation Assistance](https://github.com/naiza16/Creation-of-Intelligent-Bug-Diagnosis-Platform-with-Fix-Recommendation-Assistance)
 
+
+## Deployment target (reference architecture)
+
+For the final project design, the intended deployment topology is **Vercel (React/Vite frontend) + Render (FastAPI backend) + managed PostgreSQL (Neon) + a persistent ChromaDB volume + a separately hosted Ollama-compatible model runtime**. This is a documented deployment target, not a claim that a live instance has already been provisioned or smoke-tested. No public deployment URL is currently recorded.
+
+Before release, replace the local API URL in `frontend/src/api.js` with the deployed backend HTTPS URL, configure FastAPI CORS for the exact Vercel frontend origin, set `DATABASE_URL` through the hosting provider's secret/environment settings, and ensure the backend can reach the model runtime. ChromaDB must use durable storage; ephemeral filesystem storage is not suitable for a persistent knowledge base. Keep database, vector-store and model-service ports private. Verify `/health`, bug submission and persistence, historical retrieval, LLM diagnosis, analytics, knowledge-base sync, and restart persistence after deployment.
+
+Because the current code has local-development API/CORS defaults and an Ollama dependency, a public deployment is **not verified by this repository alone**. Treat this topology as the selected deployment plan until a real URL and dated smoke-test evidence are added.
+
 ---
 
 ## 📄 License
