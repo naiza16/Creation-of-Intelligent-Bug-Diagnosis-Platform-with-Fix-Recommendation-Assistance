@@ -179,32 +179,13 @@ Complete one record after each actual run:
 Explain that the system is a developer-assistance tool. It organizes evidence and recommends where to investigate; it does not prove root cause, edit code, or apply a production fix. Historical matches are analogies that must be checked against the current application.
 
 
-## 9. Recorded final demonstration outcomes
 
-The final project summary supplied on 29 December 2026 records six demonstration runs. These are the reported outcomes; keep the corresponding screenshots and full API outputs in `demo-evidence` when available.
+## 9. Evidence and reporting rule for the original project
 
-| Demo | Input type | Recorded result |
-|---|---|---|
-| 1. Java checkout failure after release | Java stack trace | Critical; missing null check in `DiscountService.java:88` |
-| 2. Python nightly report stops | Python traceback | High; database connections not released in `queries.py:112` |
-| 3. Cache server unreachable | Logs only | Medium; remote service connection refused |
-| 4. Eclipse debugger issue | Description only | Medium; missing null check; `JavaDebugHover.java` surfaced as first file to inspect |
-| 5. Media player crash | C++ trace | Critical; use-after-free in `seek_task.cc:74` |
-| 6. Reworded report of the same crash | Duplicate follow-up | Recognized as a duplicate with a reported 95% score and returned the historical fix |
+Use this guide to run and capture demonstrations against the original `bug-diagnosis` implementation. Do not use outcomes from the separate late-December ZIP/platform project as evidence for these runs. Each submitted issue should retain its actual API response, persisted bug ID, agent-stage outputs, retrieved historical records, duplicate distance/decision, root-cause evidence, remediation output and any stage warnings.
 
-The 95% value is the score reported by the demonstration summary; it is not necessarily a calibrated probability. Preserve the actual duplicate result fields and distance in the evidence JSON.
+The original pipeline's stages are triage, log analysis, historical retrieval, duplicate detection, root-cause analysis and combined Ollama diagnosis/remediation. A stage may be absent or fail; record the actual response rather than filling missing output with an expected value.
 
-## 10. Final presentation narrative
+The known configuration includes top-five historical retrieval and a duplicate distance threshold of 1.05. Record the raw Chroma distance and decision rather than presenting the normalized score as a calibrated probability.
 
-The demonstration can be presented in this order:
-
-1. Explain the incoming bug report and the optional stack-trace/log fields.
-2. Show triage output and its severity/priority/component reasoning.
-3. Show parsed exception and source-location fields when present.
-4. Show the top-five historical matches and their metadata.
-5. Explain the duplicate detector's candidate and configured distance rule.
-6. Show root-cause hypothesis with evidence.
-7. Show remediation, alternatives and investigation steps from the combined Ollama response.
-8. Show that the report is saved in bug history.
-9. For the duplicate follow-up, compare the differently worded report with the earlier issue and show the returned precedent.
-10. Close by explaining that the tool recommends investigation and fixes; it does not patch source code or independently verify a production repair.
+The historical dataset processor previously reported 394,878 processed records in `data/processed/bugs.json`. This is a dataset-processing count, not a live Chroma collection count. Do not use the unrelated 22,735 figure or the six demo findings from the later ZIP/platform project in this report.
