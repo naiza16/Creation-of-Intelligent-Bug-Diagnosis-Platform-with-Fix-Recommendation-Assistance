@@ -444,13 +444,13 @@ TRIAGE RESULT:
 {json.dumps(triage or {}, ensure_ascii=False)}
 
 LOG ANALYSIS RESULT:
-{json.dumps(log_analysis or {{}}, ensure_ascii=False)}
+{json.dumps(log_analysis or {}, ensure_ascii=False)}
 
 DUPLICATE DETECTION RESULT:
-{json.dumps(duplicate_detection or {{}}, ensure_ascii=False)}
+{json.dumps(duplicate_detection or {}, ensure_ascii=False)}
 
 ROOT CAUSE RESULT:
-{json.dumps(root_cause or {{}}, ensure_ascii=False)}
+{json.dumps(root_cause or {}, ensure_ascii=False)}
 
 HISTORICAL BUG CONTEXT (SUPPORTING EVIDENCE ONLY):
 {historical_context}

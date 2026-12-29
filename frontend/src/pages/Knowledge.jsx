@@ -8,6 +8,39 @@ import {
   Tag,
 } from "../components/ui"
 
+// Reuse the same initial request during React StrictMode's
+// development-only effect re-run.
+let knowledgeLoadPromise = null
+
+function fetchKnowledgeData() {
+  if (!knowledgeLoadPromise) {
+    knowledgeLoadPromise = Promise.all([
+      fetch(`${API_URL}/bugs/knowledge-base/stats`),
+      fetch(`${API_URL}/bugs/knowledge-base/bugs`),
+    ])
+      .then(async ([statsResponse, bugsResponse]) => {
+        if (!statsResponse.ok || !bugsResponse.ok) {
+          throw new Error("Unable to load Knowledge Base data.")
+        }
+
+        const [statsData, bugsData] = await Promise.all([
+          statsResponse.json(),
+          bugsResponse.json(),
+        ])
+
+        return {
+          stats: statsData,
+          bugs: bugsData.bugs || [],
+        }
+      })
+      .finally(() => {
+        knowledgeLoadPromise = null
+      })
+  }
+
+  return knowledgeLoadPromise
+}
+
 export default function Knowledge() {
   const [stats, setStats] = useState(null)
   const [bugs, setBugs] = useState([])
@@ -35,24 +68,14 @@ export default function Knowledge() {
       setLoading(true)
       setError("")
 
-      const [statsResponse, historyResponse] = await Promise.all([
-        fetch(`${API_URL}/bugs/knowledge-base/stats`),
-        fetch(`${API_URL}/bugs/history`),
-      ])
+      const data = await fetchKnowledgeData()
 
-      if (!statsResponse.ok || !historyResponse.ok) {
-        throw new Error("Unable to load Knowledge Base data.")
-      }
+      setStats(data.stats)
+      setBugs(data.bugs)
 
-      const [statsData, historyData] = await Promise.all([
-        statsResponse.json(),
-        historyResponse.json(),
-      ])
-
-      setStats(statsData)
-      setBugs(historyData.bugs || [])
     } catch (err) {
       setError(err.message || "Something went wrong.")
+
     } finally {
       setLoading(false)
     }
@@ -94,10 +117,12 @@ export default function Knowledge() {
 
       setSearchResults(data.results || [])
       setHasSearched(true)
+
     } catch (err) {
       setError(err.message || "Semantic search failed.")
       setSearchResults([])
       setHasSearched(false)
+
     } finally {
       setSearchLoading(false)
     }
@@ -117,10 +142,7 @@ export default function Knowledge() {
   )
 
   const getStatus = (bug) => {
-    return (
-      bug.analysis_result?.resolution_tracking?.knowledge_base_status ||
-      "NOT_ADDED"
-    )
+    return bug.knowledge_base_status || "NOT_ADDED"
   }
 
   const getStatusLabel = (status) => {
@@ -207,8 +229,10 @@ export default function Knowledge() {
       setSelectedBug("")
 
       await loadData()
+
     } catch (err) {
       setError(err.message || "Unable to submit the resolution.")
+
     } finally {
       setSubmitting(false)
     }
@@ -362,7 +386,7 @@ export default function Knowledge() {
             <p>No similar historical bugs found.</p>
           )}
 
-          {/* CLEAN SEMANTIC SEARCH RESULTS */}
+          {/* SEMANTIC SEARCH RESULTS */}
 
           {hasSearched &&
             searchResults.map((bug, index) => {

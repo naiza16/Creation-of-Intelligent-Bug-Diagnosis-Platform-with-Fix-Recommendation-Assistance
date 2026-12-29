@@ -2,9 +2,11 @@
 import json
 import re
 from pathlib import Path
+from functools import lru_cache
 
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 from fastapi.encoders import jsonable_encoder
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
@@ -49,6 +51,7 @@ def get_bug_language(bug: BugSubmission) -> str:
             ],
         )
     )
+
     return detect_language(content)
 
 
@@ -62,6 +65,7 @@ def extract_environment(content: str) -> str:
         content,
         re.IGNORECASE | re.MULTILINE,
     )
+
     return match.group(1).strip() if match else "Unknown"
 
 
@@ -142,7 +146,9 @@ def build_analysis_response(
 def submit_bug(bug: BugSubmission):
 
     processed_bug = process_bug(bug)
+
     analysis_result = bug_orchestrator.analyze_bug(bug)
+
     detected_language = get_bug_language(bug)
 
     db_bug = save_bug_to_database(
@@ -191,6 +197,7 @@ async def upload_bug_report(file: UploadFile = File(...)):
 
     try:
         text = content.decode("utf-8")
+
     except UnicodeDecodeError:
         raise HTTPException(
             status_code=400,
@@ -219,6 +226,7 @@ async def upload_bug_report(file: UploadFile = File(...)):
     )
 
     analysis_result = bug_orchestrator.analyze_bug(bug)
+
     detected_language = detect_language(text)
 
     db_bug = save_bug_to_database(
@@ -286,12 +294,14 @@ def add_resolved_bug_to_knowledge_base(
             "knowledge_base_status": "PENDING_VECTOR_SYNC",
         }
 
+        # Save resolution in PostgreSQL first.
         analysis_result["resolution_tracking"] = resolution_data
         db_bug.analysis_result = analysis_result
 
         try:
             db.commit()
             db.refresh(db_bug)
+
         except Exception:
             db.rollback()
             raise HTTPException(
@@ -299,6 +309,7 @@ def add_resolved_bug_to_knowledge_base(
                 detail="Could not save resolution confirmation.",
             )
 
+        # Sync the confirmed bug with ChromaDB.
         try:
             result = ingest_resolved_bug(
                 bug=db_bug,
@@ -307,6 +318,7 @@ def add_resolved_bug_to_knowledge_base(
                 fix=fix,
                 confirmed_resolved=True,
             )
+
         except Exception as error:
             raise HTTPException(
                 status_code=503,
@@ -318,12 +330,13 @@ def add_resolved_bug_to_knowledge_base(
                 ),
             )
 
-        updated_result = dict(db_bug.analysis_result or {})
-        updated_tracking = dict(
-            updated_result.get("resolution_tracking", {})
-        )
-
+        # Similar records require manual review.
         if result.get("duplicate_detected"):
+            updated_result = dict(db_bug.analysis_result or {})
+            updated_tracking = dict(
+                updated_result.get("resolution_tracking", {})
+            )
+
             updated_tracking["knowledge_base_status"] = "DUPLICATE_REVIEW"
             updated_tracking["duplicate_bug_id"] = result["duplicate_bug_id"]
             updated_tracking["duplicate_distance"] = result["duplicate_distance"]
@@ -335,11 +348,15 @@ def add_resolved_bug_to_knowledge_base(
             try:
                 db.commit()
                 db.refresh(db_bug)
+
             except Exception:
                 db.rollback()
                 raise HTTPException(
                     status_code=503,
-                    detail="Could not save duplicate review status.",
+                    detail=(
+                        "Duplicate was detected, but its review status "
+                        "could not be saved in PostgreSQL."
+                    ),
                 )
 
             return {
@@ -353,6 +370,13 @@ def add_resolved_bug_to_knowledge_base(
                 "knowledge_base": result,
             }
 
+        # Mark the record as synced.
+        updated_result = dict(db_bug.analysis_result or {})
+
+        updated_tracking = dict(
+            updated_result.get("resolution_tracking", {})
+        )
+
         updated_tracking["knowledge_base_status"] = "SYNCED"
         updated_tracking["vector_id"] = result["bug_id"]
         updated_tracking["last_sync_error"] = None
@@ -363,6 +387,7 @@ def add_resolved_bug_to_knowledge_base(
         try:
             db.commit()
             db.refresh(db_bug)
+
         except Exception:
             db.rollback()
             raise HTTPException(
@@ -376,7 +401,9 @@ def add_resolved_bug_to_knowledge_base(
 
         return {
             "status": "success",
-            "message": "Bug resolution saved and synchronized successfully.",
+            "message": (
+                "Bug resolution saved and synchronized successfully."
+            ),
             "bug_id": bug_id,
             "resolution_tracking": updated_tracking,
             "knowledge_base": result,
@@ -445,6 +472,7 @@ def retry_knowledge_base_sync(bug_id: int):
                 fix=tracking["fix"],
                 confirmed_resolved=True,
             )
+
         except Exception as error:
             tracking["knowledge_base_status"] = "PENDING_VECTOR_SYNC"
             tracking["last_sync_error"] = str(error)
@@ -477,16 +505,23 @@ def retry_knowledge_base_sync(bug_id: int):
             try:
                 db.commit()
                 db.refresh(db_bug)
+
             except Exception:
                 db.rollback()
                 raise HTTPException(
                     status_code=503,
-                    detail="Could not save duplicate review status.",
+                    detail=(
+                        "Duplicate was detected, but its review status "
+                        "could not be saved in PostgreSQL."
+                    ),
                 )
 
             return {
                 "status": "duplicate_review",
-                "message": "A similar bug already exists. Manual review required.",
+                "message": (
+                    "A similar bug already exists. "
+                    "Manual review is required before ingestion."
+                ),
                 "bug_id": bug_id,
                 "resolution_tracking": tracking,
                 "knowledge_base": result,
@@ -502,6 +537,7 @@ def retry_knowledge_base_sync(bug_id: int):
         try:
             db.commit()
             db.refresh(db_bug)
+
         except Exception:
             db.rollback()
             raise HTTPException(
@@ -649,8 +685,34 @@ def search_knowledge_base(
 
 
 # ============================================================
-# KNOWLEDGE BASE STATISTICS
+# KNOWLEDGE BASE STATISTICS - OPTIMIZED
 # ============================================================
+
+@lru_cache(maxsize=1)
+def get_historical_dataset_count():
+    """
+    Read the historical dataset count once and cache it.
+    """
+
+    historical_file = (
+        Path(__file__).resolve().parents[2]
+        / "data"
+        / "processed"
+        / "bugs.json"
+    )
+
+    if not historical_file.exists():
+        return 0
+
+    with historical_file.open("r", encoding="utf-8") as file:
+        historical_data = json.load(file)
+
+    return (
+        len(historical_data)
+        if isinstance(historical_data, list)
+        else 0
+    )
+
 
 @router.get("/knowledge-base/stats")
 def get_knowledge_base_stats():
@@ -658,46 +720,33 @@ def get_knowledge_base_stats():
     db: Session = SessionLocal()
 
     try:
-        # Historical dataset count
-        historical_file = (
-            Path(__file__).resolve().parents[2]
-            / "data"
-            / "processed"
-            / "bugs.json"
+        # Cached historical dataset count
+        historical_count = get_historical_dataset_count()
+
+        # Read only the JSON status field in PostgreSQL.
+        status_column = (
+            Bug.analysis_result["resolution_tracking"]
+            ["knowledge_base_status"].as_string()
         )
 
-        historical_count = 0
+        # Count records directly in the database.
+        synced_count = (
+            db.query(func.count(Bug.id))
+            .filter(status_column == "SYNCED")
+            .scalar() or 0
+        )
 
-        if historical_file.exists():
-            with historical_file.open("r", encoding="utf-8") as file:
-                historical_data = json.load(file)
+        pending_count = (
+            db.query(func.count(Bug.id))
+            .filter(status_column == "PENDING_VECTOR_SYNC")
+            .scalar() or 0
+        )
 
-            if isinstance(historical_data, list):
-                historical_count = len(historical_data)
-
-        # PostgreSQL synchronization counts
-        bugs = db.query(Bug).all()
-
-        synced_count = 0
-        pending_count = 0
-        duplicate_review_count = 0
-
-        for bug in bugs:
-            tracking = (
-                (bug.analysis_result or {})
-                .get("resolution_tracking") or {}
-            )
-
-            status = tracking.get("knowledge_base_status")
-
-            if status == "SYNCED":
-                synced_count += 1
-
-            elif status == "PENDING_VECTOR_SYNC":
-                pending_count += 1
-
-            elif status == "DUPLICATE_REVIEW":
-                duplicate_review_count += 1
+        duplicate_review_count = (
+            db.query(func.count(Bug.id))
+            .filter(status_column == "DUPLICATE_REVIEW")
+            .scalar() or 0
+        )
 
         # Existing persistent ChromaDB collection
         collection_count = get_chroma_collection().count()
