@@ -215,39 +215,19 @@ The API is expected at `http://127.0.0.1:8000`; Swagger UI is at `http://127.0.0
 Repository content changes over time. This document reflects the inspected source modules on the repository's `main` branch at the time it was prepared. When implementation changes, update the relevant sections and rerun validation before reporting new outcomes.
 
 
-## 13. Project-wide dataset, evaluation and completion record
 
-The final project summary supplied on 29 December 2026 records a curated historical defect corpus of **22,735 resolved defects** from Mozilla, Eclipse and Apache-related projects. The Apache records were collected from commits that fixed defects in Apache Spark, Kafka and Pulsar. The Mozilla and Eclipse source collections were filtered by filing date, and the newest tenth of the Apache records was held out. Mozilla/Eclipse defects filed from 1 July 2010 onward and the newest tenth of Apache defects were excluded from training/knowledge-base use and reserved for evaluation. This separation is intended to reduce leakage between retrieval/training records and evaluation records.
+## 13. Historical dataset and implementation record
 
-An earlier processing run in the project history reported **394,878 processed bug records** in `data/processed/bugs.json`. This is a distinct upstream processing count and must not be confused with the curated 22,735-record resolved-defect corpus reported in the final evaluation summary. The live Chroma collection count is a runtime value and should be read from the running system rather than inferred from either dataset count.
+The original `bug-diagnosis` project processed **394,878 historical bug records** into `data/processed/bugs.json`. This count came from the historical dataset processor run recorded during development. It is the processed dataset count, not a verified count of vectors currently stored in ChromaDB. Do not substitute the unrelated 22,735 figure from the later ZIP/platform project.
 
-### Recorded benchmark results
+The project also uses a persistent ChromaDB collection named `historical_bugs`, with SentenceTransformer `all-MiniLM-L6-v2` embeddings and top-five semantic retrieval. The duplicate detector uses Chroma distance with a default threshold of 1.05; the normalized score is a ranking aid, not a calibrated probability.
 
-| Component | Evaluation set | Recorded result |
-|---|---:|---|
-| Triage — severity | 3,000 later reports | 67% exact; 92% within one severity level |
-| Triage — urgent/not urgent | 124 later reports | 81% correct |
-| Triage — component | 2,797 later reports | 63% top-1; 83% top-3 |
-| Log analysis | 87 readable traces | All evaluated error types and failure points correct |
-| Root cause — cause kind | 264 later defects | 60% match to real fix kind |
-| Root cause — affected files | 500 later defects | 38% include a file changed by the fix; 58% when a trace was supplied |
-| Duplicate detection | 1,000 known duplicates among 22,735 defects | 51% retrieved in top five |
-| Fix recommendation | 500 later defects | 73% received a real historical precedent; human quality rating not yet completed |
+The original implementation includes five agents: triage, log analysis, duplicate detection, root-cause analysis and remediation. The orchestrator runs triage, log analysis, historical retrieval, duplicate detection, root-cause analysis and a combined Ollama diagnosis/remediation stage. Individual stage failures are isolated and recorded with timing/error metadata. The standalone remediation agent exists, but the active orchestration path uses the combined Ollama prompt.
 
-The log-analysis result is specific to the 87 evaluated readable traces and should not be generalized to every possible trace format. The duplicate result is top-five retrieval of known duplicates, not a claim that every duplicate is automatically identified. The fix result measures availability of a real precedent, not developer acceptance or successful application of a generated patch.
+The historical ingestion workflow requires human confirmation and non-empty resolution, root-cause and fix information. Similar records are routed for manual review; eligible records are added with stable submitted-bug IDs.
 
-### Performance evaluation
+### Verified development test record
 
-The final project summary records performance measurements at corpus sizes of **1,000, 5,000, 10,000 and 22,735 defects**. The summary describes a typical analysis as approximately one tenth of a second on a two-core CPU-only computer. Preserve the raw benchmark outputs and measurement conditions with the release evidence; do not interpret this as a guaranteed latency for all machines, database states or LLM-enabled requests. In particular, local Ollama generation time can differ from the deterministic retrieval/agent processing time.
+A recorded run of `pytest -q tests/test_bug_orchestrator.py` completed with **13 passed** in **684.90 seconds**. This is a specific orchestrator test run, not evidence that every test in the repository passed. Other test/evaluator assets exist; report their outcomes only from their corresponding execution logs.
 
-### Automated testing
-
-The final project summary records **96 automated checks passing**: 85 unit/agent/interface checks and 11 real-browser checks. Coverage described includes agent failure/slowdown handling, restart during analysis, malicious input and 40 concurrent submissions. The exact execution logs and test command output should be retained as evidence alongside the summary.
-
-### Defect tracking
-
-The project defect tracker records **27 defects found**, with **24 closed and 3 open** at the time of the final report. The open items should remain visible in the defect tracker and be described accurately; a complete implementation milestone does not mean every enhancement or follow-up issue has been closed.
-
-### Remaining follow-up work
-
-The final project summary identifies two follow-up items: a run with a real external language-model provider (the local Ollama path was exercised with a stand-in server in that report) and developer ratings of fix recommendations. The current implementation's Ollama client is configured for a local Ollama endpoint; do not claim an external provider integration has been validated unless separate evidence is added.
+No benchmark percentages, 22,735-record corpus, 96-check total, browser-test count, or six-demo outcome set is asserted here because those figures belong to a later project summary and are not established as results of the original early-November `bug-diagnosis` project.
