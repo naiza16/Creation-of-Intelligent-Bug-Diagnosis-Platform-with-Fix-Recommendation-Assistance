@@ -121,3 +121,44 @@ def get_bug_detail(bug_id: int):
         }
     finally:
         db.close()
+
+
+@router.get("/history/summary")
+def get_bug_history_summary(
+    limit: int = 20,
+    offset: int = 0,
+):
+    """Return lightweight rows for dashboard/history; omit large analysis JSON."""
+    limit = max(1, min(limit, 100))
+    offset = max(0, offset)
+    db: Session = SessionLocal()
+    try:
+        query = db.query(Bug).order_by(Bug.created_at.desc())
+        total = query.count()
+        records = query.offset(offset).limit(limit).all()
+        items = []
+        for record in records:
+            result = record.analysis_result or {}
+            items.append({
+                "id": record.id,
+                "title": record.title,
+                "description": record.description,
+                "severity": record.severity,
+                "priority": record.priority,
+                "component": record.component,
+                "environment": record.environment,
+                "detected_language": record.detected_language,
+                "created_at": record.created_at.isoformat(),
+                "analysis_status": result.get("analysis_status", "completed"),
+                "has_analysis": bool(result.get("triage") or result.get("root_cause") or result.get("remediation")),
+                "knowledge_base_status": (result.get("resolution_tracking") or {}).get("knowledge_base_status", "NOT_ADDED"),
+            })
+        return {
+            "status": "success",
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "bugs": items,
+        }
+    finally:
+        db.close()
